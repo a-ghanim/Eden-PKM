@@ -12,9 +12,9 @@ import { CaptureModal } from "@/components/CaptureModal";
 import { BatchImportModal } from "@/components/BatchImportModal";
 import { FileUploadModal } from "@/components/FileUploadModal";
 import { ChatInterface } from "@/components/ChatInterface";
-import { ReaderMode } from "@/components/ReaderMode";
 import { useEden } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
+import { TOP_BAR_CLASS } from "@/lib/layout";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import SearchPage from "@/pages/search";
@@ -22,6 +22,7 @@ import CollectionsPage from "@/pages/collections";
 import GraphPage from "@/pages/graph";
 import SettingsPage from "@/pages/settings";
 import BookmarkletPage from "@/pages/bookmarklet";
+import ReadPage from "@/pages/read";
 import LandingPage from "@/pages/landing";
 import AuthPage from "@/pages/auth";
 import { Loader2 } from "lucide-react";
@@ -53,7 +54,7 @@ function AppLayout() {
       <div className="flex h-screen w-full">
         <AppSidebar />
         <SidebarInset className="flex flex-col flex-1 bg-background">
-          <header className="sticky top-0 z-10 flex items-center justify-between gap-4 px-4 py-2 border-b border-border/30 bg-background/80 backdrop-blur-xl">
+          <header className={TOP_BAR_CLASS}>
             <SidebarTrigger data-testid="button-sidebar-toggle" className="text-muted-foreground" />
             <ThemeToggle />
           </header>
@@ -66,7 +67,6 @@ function AppLayout() {
       <BatchImportModal open={isBatchImporting} onOpenChange={setIsBatchImporting} />
       <FileUploadModal open={isFileUploading} onOpenChange={setIsFileUploading} />
       <ChatInterface />
-      <ReaderMode />
     </SidebarProvider>
   );
 }
@@ -90,7 +90,14 @@ function AuthenticatedApp() {
     return <LandingPage onSignIn={() => setShowAuth(true)} />;
   }
 
-  return <AppLayout />;
+  return (
+    <Switch>
+      <Route path="/read/:id" component={ReadPage} />
+      <Route>
+        <AppLayout />
+      </Route>
+    </Switch>
+  );
 }
 
 function MainRouter() {

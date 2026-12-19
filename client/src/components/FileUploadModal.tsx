@@ -130,7 +130,7 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
         }
       }
 
-      queryClient.invalidateQueries({ queryKey: ["/api/items"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
 
       toast({
         title: "Upload complete",

@@ -109,7 +109,7 @@ export function ChatInterface() {
         >
           <header className="flex items-center justify-between p-4 border-b border-border/30">
             <div>
-              <h2 className="font-serif text-xl">Ask Eden</h2>
+              <h2 className="font-serif text-xl">Ask Orchard</h2>
               <p className="text-xs text-muted-foreground">
                 Query your saved knowledge
               </p>
@@ -133,7 +133,7 @@ export function ChatInterface() {
                   Ask anything
                 </h3>
                 <p className="text-sm text-muted-foreground mb-8">
-                  Eden can search, summarize, and find connections.
+                  Orchard can search, summarize, and find connections.
                 </p>
                 <div className="space-y-2 w-full max-w-sm">
                   {suggestedQueries.map((query) => (

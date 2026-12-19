@@ -55,7 +55,7 @@ export default function AuthPage({ onBack }: AuthPageProps) {
         )}
 
         <div className="text-center mb-8">
-          <h1 className="font-serif text-4xl mb-2">eden</h1>
+          <h1 className="font-serif text-4xl mb-2">orchard</h1>
           <p className="text-muted-foreground">Your second brain, powered by AI</p>
         </div>
 

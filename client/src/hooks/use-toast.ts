@@ -5,7 +5,7 @@ import type {
   ToastProps,
 } from "@/components/ui/toast"
 
-const TOAST_LIMIT = 1
+const TOAST_LIMIT = 3
 const TOAST_REMOVE_DELAY = 1000000
 
 type ToasterToast = ToastProps & {
@@ -76,7 +76,8 @@ export const reducer = (state: State, action: Action): State => {
     case "ADD_TOAST":
       return {
         ...state,
-        toasts: [action.toast, ...state.toasts].slice(0, TOAST_LIMIT),
+        // Closed toasts only wait to be removed; they must not push an open one out.
+        toasts: [action.toast, ...state.toasts.filter((t) => t.open !== false)].slice(0, TOAST_LIMIT),
       }
 
     case "UPDATE_TOAST":
@@ -141,13 +142,23 @@ type Toast = Omit<ToasterToast, "id">
 
 function toast({ ...props }: Toast) {
   const id = genId()
+  // The caller's own close handler; update() may swap it, but never the one that dismisses the toast.
+  let onOpenChange = props.onOpenChange
 
-  const update = (props: ToasterToast) =>
+  const update = ({ onOpenChange: nextOnOpenChange, ...rest }: ToasterToast) => {
+    if (nextOnOpenChange) onOpenChange = nextOnOpenChange
     dispatch({
       type: "UPDATE_TOAST",
-      toast: { ...props, id },
+      toast: { ...rest, id },
     })
+  }
   const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
+
+  // A toast the limit pushes out never gets its own close event; tell its owner it closed.
+  memoryState.toasts
+    .filter((t) => t.open !== false)
+    .slice(TOAST_LIMIT - 1)
+    .forEach((t) => t.onOpenChange?.(false))
 
   dispatch({
     type: "ADD_TOAST",
@@ -156,6 +167,8 @@ function toast({ ...props }: Toast) {
       id,
       open: true,
       onOpenChange: (open) => {
+        // The caller hears the close too (a pending delete is sent when its Undo toast closes).
+        onOpenChange?.(open)
         if (!open) dismiss()
       },
     },

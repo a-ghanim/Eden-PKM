@@ -1,8 +1,23 @@
 import { z } from "zod";
 
-export const highlightSchema = z.object({
+/** One reading unit of an article: the reader renders, highlights and reads aloud block by block. */
+export const blockSchema = z.object({
+  type: z.enum(["h2", "h3", "p", "quote", "li", "pre", "img"]),
   text: z.string(),
-  position: z.number(),
+  src: z.string().optional(),
+});
+
+export type Block = z.infer<typeof blockSchema>;
+
+/** A kept passage: character offsets inside one block. */
+export const highlightSchema = z.object({
+  id: z.string(),
+  block: z.number().int().min(0),
+  start: z.number().int().min(0),
+  end: z.number().int().min(0),
+  text: z.string(),
+  note: z.string().optional(),
+  createdAt: z.number(),
 });
 
 export type Highlight = z.infer<typeof highlightSchema>;
@@ -35,9 +50,39 @@ export const savedItemSchema = z.object({
   favicon: z.string().optional(),
   imageUrl: z.string().optional(),
   isRead: z.boolean(),
+  blocks: z.array(blockSchema).optional(),
+  byline: z.string().optional(),
+  siteName: z.string().optional(),
+  lang: z.string().optional(),
+  /** The publisher's own one-line description of the page. */
+  excerpt: z.string().optional(),
+  /** The block the reader was on when they left; the reader offers to return there. */
+  lastBlock: z.number().int().min(0).optional(),
 });
 
 export type SavedItem = z.infer<typeof savedItemSchema>;
+
+/**
+ * What the library list carries: the item without its text (`content`, `blocks`), plus how long the text is.
+ * The text comes from `/api/items/:id`, only for the one save that is being read.
+ */
+export type ItemSummary = Omit<SavedItem, "content" | "blocks"> & {
+  blockCount: number;
+  /** Words of body text (code and images not counted), for "n min read" without the text. */
+  words: number;
+};
+
+export function toSummary(item: SavedItem): ItemSummary {
+  const { content: _content, blocks, ...rest } = item;
+  const list = blocks ?? [];
+  let words = 0;
+  for (const block of list) {
+    if (block.type === "img" || block.type === "pre") continue;
+    const text = block.text.trim();
+    if (text) words += text.split(/\s+/).length;
+  }
+  return { ...rest, blockCount: list.length, words };
+}
 
 export const insertSavedItemSchema = z.object({
   url: z.string().refine((val) => {
@@ -108,3 +153,4 @@ export const chatRequestSchema = z.object({
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
 export * from "./models/auth";
+export * from "./models/items";

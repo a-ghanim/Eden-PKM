@@ -1,8 +1,9 @@
 import { createContext, useContext } from "react";
-import type { SavedItem, Collection, Concept, ChatMessage, UpdateSavedItem } from "@shared/schema";
+import type { ItemSummary, SavedItem, Collection, Concept, ChatMessage, UpdateSavedItem } from "@shared/schema";
 
 export interface EdenStore {
-  items: SavedItem[];
+  /** The library list: every save without its text (see `ItemSummary`). */
+  items: ItemSummary[];
   collections: Collection[];
   concepts: Concept[];
   chatMessages: ChatMessage[];
@@ -12,9 +13,8 @@ export interface EdenStore {
   isCapturing: boolean;
   isBatchImporting: boolean;
   isFileUploading: boolean;
-  selectedItem: SavedItem | null;
   isChatOpen: boolean;
-  setItems: (items: SavedItem[]) => void;
+  setItems: (items: ItemSummary[]) => void;
   setCollections: (collections: Collection[]) => void;
   setConcepts: (concepts: Concept[]) => void;
   setChatMessages: (messages: ChatMessage[]) => void;
@@ -24,7 +24,6 @@ export interface EdenStore {
   setIsCapturing: (capturing: boolean) => void;
   setIsBatchImporting: (importing: boolean) => void;
   setIsFileUploading: (uploading: boolean) => void;
-  setSelectedItem: (item: SavedItem | null) => void;
   setIsChatOpen: (open: boolean) => void;
   addItem: (item: SavedItem) => void;
   updateItem: (id: string, updates: UpdateSavedItem) => void;
