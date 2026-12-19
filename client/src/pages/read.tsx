@@ -53,6 +53,7 @@ import {
   type SelectionInfo,
 } from "@/components/reader/lib";
 import { cancelDelete, commitDelete, holdDelete } from "@/components/reader/pendingDelete";
+import { useAsk } from "@/components/reader/useAsk";
 import { useSpeech } from "@/components/reader/useSpeech";
 
 const STRINGS = {
@@ -346,6 +347,8 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
   const [panelTab, setPanelTab] = useState<PanelTab | null>(null);
   const [askPassage, setAskPassage] = useState<AskPassage | null>(null);
   const [focusAsk, setFocusAsk] = useState(false);
+  // The Ask thread lives here, so it survives the panel closing and the phone sheet swapping in.
+  const ask = useAsk(item.id);
   const keptRef = useRef<HTMLButtonElement>(null);
   const askRef = useRef<HTMLButtonElement>(null);
   const listenRef = useRef<HTMLButtonElement>(null);
@@ -730,6 +733,27 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
     [panelTab, askPassage],
   );
 
+  // On the phone the sheet covers the lower part of the screen: bring the passage being asked about
+  // into the strip of text above it, so the reader can see what they are asking about.
+  useEffect(() => {
+    if (!sheetMode || panelTab !== "ask" || !askPassage) return;
+    const timer = window.setTimeout(() => {
+      const marks = document.querySelectorAll<HTMLElement>('[data-testid="text-asked-passage"]');
+      const sheet = document.querySelector<HTMLElement>('[data-testid="sheet-reader"]');
+      if (!marks.length || !sheet) return;
+      const first = marks[0].getBoundingClientRect();
+      const last = marks[marks.length - 1].getBoundingClientRect();
+      const visibleTop = 72; // under the top bar
+      const visibleBottom = sheet.getBoundingClientRect().top - 16;
+      if (first.top >= visibleTop && last.bottom <= visibleBottom) return;
+      // A passage taller than the strip shows its end, the part nearest the question.
+      const by = last.bottom - first.top > visibleBottom - visibleTop ? last.bottom - visibleBottom : first.top - visibleTop - Math.max(0, (visibleBottom - visibleTop - (last.bottom - first.top)) / 2);
+      userScrolled.current = true;
+      window.scrollBy({ top: by, behavior: reduceMotion ? "instant" : "smooth" });
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [sheetMode, panelTab, askPassage, reduceMotion]);
+
   // ---- actions ---------------------------------------------------------------------------------
   const setRead = (value: boolean, restorePct?: number) => {
     isReadRef.current = value;
@@ -909,6 +933,7 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
       variant={sheetMode ? "sheet" : "panel"}
       askPassage={panelTab ? askPassage : shownAsk.current}
       focusAsk={focusAsk}
+      ask={ask}
       keptCount={highlights.length}
       onTabChange={(tab) => {
         setFocusAsk(false);
@@ -967,7 +992,8 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
         <motion.main
           initial={reduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`${READER_COLUMN} pb-40`}
+          // With the phone sheet open, the end of the article can still be scrolled up above it.
+          className={`${READER_COLUMN} ${sheetMode && panelOpen ? "pb-[calc(50dvh+2.5rem)]" : "pb-40"}`}
           data-testid="page-reader"
         >
           <ReaderHeader item={item} rtl={rtl} isPhone={isPhone} minutes={minutes} firstParagraph={firstParagraph} />
@@ -1034,8 +1060,16 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
       )}
 
       {hasText && sheetMode && (
-        <Sheet open={panelOpen} onOpenChange={(open) => !open && closePanel()}>
-          <SheetContent side="bottom" className="h-[75%] p-0 rounded-t-2xl" data-testid="sheet-reader">
+        // Not modal: the article stays readable and scrollable above the sheet while the reader asks about it.
+        // Escape and the close button close it; a tap on the article does not.
+        <Sheet open={panelOpen} onOpenChange={(open) => !open && closePanel()} modal={false}>
+          <SheetContent
+            side="bottom"
+            // One height for every tab and every state, so the tab bar never moves under the thumb.
+            className="h-[50dvh] p-0 rounded-t-2xl"
+            onInteractOutside={(event) => event.preventDefault()}
+            data-testid="sheet-reader"
+          >
             <SheetTitle className="sr-only">{STRINGS.panelName}</SheetTitle>
             <SheetDescription className="sr-only">{STRINGS.panelDescription}</SheetDescription>
             {/* On a tablet the sheet spans the screen; its contents keep a reading width, centred. */}
