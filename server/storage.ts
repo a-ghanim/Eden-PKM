@@ -1,10 +1,60 @@
-import type { SavedItem, Collection, Concept, InsertSavedItem, InsertCollection, UpdateSavedItem } from "@shared/schema";
+import type { SavedItem, Collection, Concept, InsertSavedItem, InsertCollection, UpdateSavedItem, Block } from "@shared/schema";
+import { savedItems } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { db } from "./db";
+import { blocksFromText } from "./extract";
+import { stripUnstorable } from "./clean";
+
+export interface EnrichedData {
+  title: string;
+  content: string;
+  summary: string;
+  tags: string[];
+  concepts: string[];
+  domain: string;
+  favicon?: string;
+  imageUrl?: string;
+  expiresAt: number | null;
+  blocks?: Block[];
+  byline?: string;
+  siteName?: string;
+  lang?: string;
+  excerpt?: string;
+}
+
+/** Builds a new item; shared by every storage. */
+function newSavedItem(userId: string, insertData: InsertSavedItem, enrichedData: EnrichedData): SavedItem {
+  const now = Date.now();
+  const { blocks, ...rest } = enrichedData;
+  return stripUnstorable({
+    id: randomUUID(),
+    userId,
+    url: insertData.url,
+    ...rest,
+    // No blocks given (uploads, pasted text): split the text. An empty list means extraction failed.
+    blocks: blocks ?? blocksFromText(enrichedData.content),
+    savedAt: now,
+    lastAccessed: now,
+    readingProgress: 0,
+    notes: "",
+    highlights: [],
+    connections: [],
+    isRead: false,
+  });
+}
+
+/** An update may never move an item to another user or change its id. */
+function safeUpdates(updates: UpdateSavedItem): UpdateSavedItem {
+  const { userId: _u, ...rest } = updates as UpdateSavedItem & { id?: string };
+  delete (rest as { id?: string }).id;
+  return stripUnstorable(rest);
+}
 
 export interface IStorage {
   getItemsByUser(userId: string): Promise<SavedItem[]>;
   getItem(id: string, userId: string): Promise<SavedItem | undefined>;
-  createItem(userId: string, insertData: InsertSavedItem, enrichedData: { title: string; content: string; summary: string; tags: string[]; concepts: string[]; domain: string; favicon?: string; imageUrl?: string; expiresAt: number | null }): Promise<SavedItem>;
+  createItem(userId: string, insertData: InsertSavedItem, enrichedData: EnrichedData): Promise<SavedItem>;
   updateItem(id: string, userId: string, updates: UpdateSavedItem): Promise<SavedItem | undefined>;
   deleteItem(id: string, userId: string): Promise<boolean>;
   searchItems(userId: string, query: string): Promise<SavedItem[]>;
@@ -41,31 +91,9 @@ export class MemStorage implements IStorage {
     return undefined;
   }
 
-  async createItem(userId: string, insertData: InsertSavedItem, enrichedData: { title: string; content: string; summary: string; tags: string[]; concepts: string[]; domain: string; favicon?: string; imageUrl?: string; expiresAt: number | null }): Promise<SavedItem> {
-    const id = randomUUID();
-    const now = Date.now();
-    const newItem: SavedItem = {
-      id,
-      userId,
-      url: insertData.url,
-      title: enrichedData.title,
-      content: enrichedData.content,
-      summary: enrichedData.summary,
-      tags: enrichedData.tags,
-      concepts: enrichedData.concepts,
-      domain: enrichedData.domain,
-      favicon: enrichedData.favicon,
-      imageUrl: enrichedData.imageUrl,
-      expiresAt: enrichedData.expiresAt,
-      savedAt: now,
-      lastAccessed: now,
-      readingProgress: 0,
-      notes: "",
-      highlights: [],
-      connections: [],
-      isRead: false,
-    };
-    this.items.set(id, newItem);
+  async createItem(userId: string, insertData: InsertSavedItem, enrichedData: EnrichedData): Promise<SavedItem> {
+    const newItem = newSavedItem(userId, insertData, enrichedData);
+    this.items.set(newItem.id, newItem);
     return newItem;
   }
 
@@ -73,7 +101,7 @@ export class MemStorage implements IStorage {
     const item = this.items.get(id);
     if (!item || item.userId !== userId) return undefined;
     
-    const updatedItem: SavedItem = { ...item, ...updates, lastAccessed: Date.now() };
+    const updatedItem: SavedItem = { ...item, ...safeUpdates(updates), lastAccessed: Date.now() };
     this.items.set(id, updatedItem);
     return updatedItem;
   }
@@ -122,4 +150,63 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+/** Saved items live in Postgres; collections and concepts stay in memory as before. */
+export class DbStorage extends MemStorage {
+  private rowToItem(row: { data: unknown }): SavedItem {
+    return row.data as SavedItem;
+  }
+
+  async getItemsByUser(userId: string): Promise<SavedItem[]> {
+    const rows = await db.select().from(savedItems).where(eq(savedItems.userId, userId)).orderBy(desc(savedItems.savedAt));
+    return rows.map((r) => this.rowToItem(r));
+  }
+
+  async getItem(id: string, userId: string): Promise<SavedItem | undefined> {
+    const [row] = await db.select().from(savedItems).where(and(eq(savedItems.id, id), eq(savedItems.userId, userId)));
+    return row ? this.rowToItem(row) : undefined;
+  }
+
+  async createItem(userId: string, insertData: InsertSavedItem, enrichedData: EnrichedData): Promise<SavedItem> {
+    const item = newSavedItem(userId, insertData, enrichedData);
+    await db.insert(savedItems).values({ id: item.id, userId, savedAt: item.savedAt, data: item });
+    return item;
+  }
+
+  /**
+   * One atomic UPDATE: the patch is merged into the stored jsonb by the database (`data || patch`), so two
+   * requests that change different fields cannot overwrite each other. The merge is shallow: a field the
+   * patch names (a whole `highlights` array, say) replaces that field.
+   */
+  async updateItem(id: string, userId: string, updates: UpdateSavedItem): Promise<SavedItem | undefined> {
+    const patch = { ...safeUpdates(updates), lastAccessed: Date.now() };
+    const set: { data: ReturnType<typeof sql>; savedAt?: number } = {
+      data: sql`${savedItems.data} || ${JSON.stringify(patch)}::jsonb`,
+    };
+    if (typeof patch.savedAt === "number") set.savedAt = patch.savedAt;
+    const [row] = await db
+      .update(savedItems)
+      .set(set)
+      .where(and(eq(savedItems.id, id), eq(savedItems.userId, userId)))
+      .returning();
+    return row ? this.rowToItem(row) : undefined;
+  }
+
+  async deleteItem(id: string, userId: string): Promise<boolean> {
+    const deleted = await db.delete(savedItems).where(and(eq(savedItems.id, id), eq(savedItems.userId, userId))).returning({ id: savedItems.id });
+    return deleted.length > 0;
+  }
+
+  async searchItems(userId: string, query: string): Promise<SavedItem[]> {
+    const q = query.toLowerCase();
+    return (await this.getItemsByUser(userId)).filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.content.toLowerCase().includes(q) ||
+        item.tags.some((tag) => tag.toLowerCase().includes(q)) ||
+        item.concepts.some((concept) => concept.toLowerCase().includes(q))
+    );
+  }
+}
+
+export const storage = new DbStorage();

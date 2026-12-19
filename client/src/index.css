@@ -47,6 +47,8 @@
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 70% 50%;
+  /* Red text on the page or a menu (4.5:1 or more); --destructive stays the fill behind white text. */
+  --destructive-text: 0 85% 68%;
   --destructive-foreground: 0 0% 100%;
 
   --input: 0 0% 18%;
@@ -118,12 +120,14 @@
   --secondary-foreground: 0 0% 25%;
 
   --muted: 45 15% 92%;
-  --muted-foreground: 0 0% 45%;
+  --muted-foreground: 0 0% 40%;
 
   --accent: 160 50% 38%;
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 70% 50%;
+  /* Red text on the page or a menu (4.5:1 or more); --destructive stays the fill behind white text. */
+  --destructive-text: 0 70% 42%;
   --destructive-foreground: 0 0% 100%;
 
   --input: 45 15% 85%;
@@ -589,5 +593,149 @@
 
   .gradient-fill-button:hover::before {
     opacity: 1;
+  }
+}
+
+/* Reader: the reading stack, the kept-passage wash (--chart-4) and the speaking tint (--chart-2) */
+@layer utilities {
+  .font-reader {
+    font-family: 'Instrument Serif', 'Noto Naskh Arabic', Georgia, serif;
+  }
+
+  .reader-article ::selection {
+    background: hsl(var(--accent) / 0.3);
+  }
+
+  .reader-block {
+    position: relative;
+    isolation: isolate;
+    --reader-tint: 0.1;
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.5rem;
+  }
+
+  .light .reader-block {
+    --reader-tint: 0.12;
+  }
+
+  /* The speaking paragraph: a tint and a 2 px rule, both faded by opacity alone. */
+  .reader-block::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 2px;
+    border-radius: 1px;
+    background: hsl(var(--chart-2));
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+  }
+
+  .reader-block::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: hsl(var(--chart-2) / var(--reader-tint));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease-out;
+  }
+
+  .reader-block[data-speaking="true"]::before,
+  .reader-block[data-speaking="true"]::after {
+    opacity: 1;
+  }
+
+  /* An Arabic quote has no italic: it is set apart by a rule on its start edge and an inset. */
+  .reader-quote-rtl {
+    font-style: normal;
+    margin-inline-start: 0;
+    border-inline-start: 2px solid hsl(var(--muted-foreground) / 0.5);
+    padding-inline-start: 1.25rem;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  .reader-wash {
+    background-color: hsl(var(--chart-4) / 0.28);
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: hsl(var(--chart-4));
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: background-color 150ms ease-out;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .reader-wash:hover {
+    background-color: hsl(var(--chart-4) / 0.4);
+  }
+
+  .reader-wash:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  /* The light page: the wash is faint, so the underline is darker and thicker. */
+  .light .reader-wash {
+    background-color: hsl(var(--chart-4) / 0.35);
+    text-decoration-color: hsl(45 85% 30%);
+    text-decoration-thickness: 2px;
+  }
+
+  .light .reader-wash:hover {
+    background-color: hsl(var(--chart-4) / 0.46);
+  }
+
+  .reader-wash[data-flash="true"] {
+    animation: reader-flash 600ms ease-out;
+  }
+
+  /* The passage the Ask tab is holding stays marked in the text. */
+  .reader-asked {
+    text-decoration: underline dotted;
+    text-decoration-color: hsl(var(--accent));
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  .reader-kept-rule {
+    border-inline-start: 2px solid hsl(var(--chart-4) / 0.7);
+  }
+
+  @keyframes reader-flash {
+    from { background-color: hsl(var(--chart-4) / 0.45); }
+  }
+
+  @keyframes reader-flash-outline {
+    from { outline: 2px solid hsl(var(--chart-4)); outline-offset: 2px; }
+    to { outline: 2px solid transparent; outline-offset: 2px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reader-wash[data-flash="true"] {
+      animation: reader-flash-outline 1s linear;
+    }
+    .reader-block::before,
+    .reader-block::after {
+      transition: none;
+    }
+  }
+}
+
+/* While the reader is open under reduced motion: no smooth scrolling, no Radix or skeleton animation. */
+@media (prefers-reduced-motion: reduce) {
+  html:has(.reader-page) {
+    scroll-behavior: auto;
+  }
+  html:has(.reader-page) [data-state],
+  html:has(.reader-page) .animate-pulse {
+    animation: none !important;
   }
 }

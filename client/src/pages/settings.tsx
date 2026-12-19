@@ -14,19 +14,27 @@ export default function SettingsPage() {
   const { items, setItems } = useEden();
   const { toast } = useToast();
 
-  const handleExport = () => {
-    const data = JSON.stringify(items, null, 2);
-    const blob = new Blob([data], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `eden-export-${new Date().toISOString().split("T")[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast({
-      title: "Exported successfully",
-      description: `${items.length} items exported to JSON file.`,
-    });
+  // The library list holds no article text; the export asks for the saves whole.
+  const handleExport = async () => {
+    try {
+      const res = await fetch("/api/items/export", { credentials: "include" });
+      if (!res.ok) throw new Error(String(res.status));
+      const everything: unknown[] = await res.json();
+      const data = JSON.stringify(everything, null, 2);
+      const blob = new Blob([data], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `orchard-export-${new Date().toISOString().split("T")[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast({
+        title: "Exported successfully",
+        description: `${everything.length} items exported to JSON file.`,
+      });
+    } catch {
+      toast({ variant: "destructive", title: "Couldn't export your saves.", description: "Try again in a moment." });
+    }
   };
 
   const handleClearAll = () => {
@@ -34,7 +42,7 @@ export default function SettingsPage() {
       setItems([]);
       toast({
         title: "All data cleared",
-        description: "Your Eden knowledge base has been reset.",
+        description: "Your Orchard knowledge base has been reset.",
       });
     }
   };
@@ -48,14 +56,14 @@ export default function SettingsPage() {
       <div>
         <h1 className="font-serif text-display-xs mb-2">Settings</h1>
         <p className="text-muted-foreground">
-          Customize your Eden experience
+          Customize your Orchard experience
         </p>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Appearance</CardTitle>
-          <CardDescription>Customize how Eden looks</CardDescription>
+          <CardDescription>Customize how Orchard looks</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
@@ -126,13 +134,13 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>About Eden</CardTitle>
+          <CardTitle>About Orchard</CardTitle>
           <CardDescription>Your intelligent second brain</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-2 text-sm">
             <p className="text-muted-foreground">
-              Eden is a personal knowledge management system that uses AI to automatically
+              Orchard is a personal knowledge management system that uses AI to automatically
               organize, connect, and surface your saved content when you need it most.
             </p>
             <p className="text-muted-foreground">

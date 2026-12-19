@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Search, X, SlidersHorizontal, Calendar, Tag } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/popover";
 import { useEden } from "@/lib/store";
 import { SavedItemCard } from "./SavedItemCard";
+import type { ItemSummary } from "@shared/schema";
 type IntentType = "read_later" | "reference" | "inspiration" | "tutorial";
 
 const intentLabels: Record<IntentType, string> = {
@@ -23,6 +25,29 @@ export function SearchInterface() {
   const { items, searchQuery, setSearchQuery, selectedIntent, setSelectedIntent, selectedTags, setSelectedTags } = useEden();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
+
+  // The list carries no article text, so a word that is only in the text is looked up by the server.
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const handle = window.setTimeout(() => setTerm(searchQuery.trim()), 250);
+    return () => window.clearTimeout(handle);
+  }, [searchQuery]);
+  const { data: textMatches } = useQuery<ItemSummary[]>({
+    queryKey: ["/api/search", term],
+    queryFn: async () => {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: term !== "",
+    staleTime: 30000,
+  });
+  // Matches for an older spelling of the query are not shown against the new one.
+  const settled = term === searchQuery.trim();
+  const textIds = useMemo(
+    () => new Set(settled ? (textMatches ?? []).map((match) => match.id) : []),
+    [textMatches, settled],
+  );
 
   const allTags = useMemo(() => {
     const tagSet = new Set<string>();
@@ -39,7 +64,7 @@ export function SearchInterface() {
         (item) =>
           item.title.toLowerCase().includes(query) ||
           item.summary.toLowerCase().includes(query) ||
-          item.content.toLowerCase().includes(query) ||
+          textIds.has(item.id) ||
           item.tags.some((tag) => tag.toLowerCase().includes(query)) ||
           item.concepts.some((concept) => concept.toLowerCase().includes(query))
       );
@@ -76,7 +101,7 @@ export function SearchInterface() {
     }
 
     return filtered;
-  }, [items, searchQuery, selectedIntent, selectedTags, dateFilter]);
+  }, [items, searchQuery, textIds, selectedIntent, selectedTags, dateFilter]);
 
   const handleTagToggle = (tag: string) => {
     if (selectedTags.includes(tag)) {

@@ -2,12 +2,14 @@ import { useEffect, useRef, useMemo, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ExternalLink, Globe, ZoomIn, ZoomOut, Maximize2, Filter, X, Tag, Globe2, Lightbulb, ChevronDown, Check, Minus, Search } from "lucide-react";
 import * as d3 from "d3";
+import { useLocation } from "wouter";
+import { openReader } from "@/lib/nav";
 import { useEden } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/components/ThemeProvider";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { SavedItem } from "@shared/schema";
+import type { ItemSummary } from "@shared/schema";
 
 type FilterMode = "neutral" | "include" | "exclude";
 
@@ -17,7 +19,7 @@ interface FilterState {
 
 interface GraphNode extends d3.SimulationNodeDatum {
   id: string;
-  item: SavedItem;
+  item: ItemSummary;
   color: string;
   size: number;
 }
@@ -82,11 +84,12 @@ function FilterChip({ label, mode, onClick, color }: { label: string; mode: Filt
 }
 
 export function KnowledgeGraph() {
-  const { items, setSelectedItem } = useEden();
+  const { items } = useEden();
+  const [, setLocation] = useLocation();
   const { theme } = useTheme();
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [hoveredNode, setHoveredNode] = useState<SavedItem | null>(null);
+  const [hoveredNode, setHoveredNode] = useState<ItemSummary | null>(null);
   const [hoveredPosition, setHoveredPosition] = useState({ x: 0, y: 0 });
   const [transform, setTransform] = useState<d3.ZoomTransform>(d3.zoomIdentity);
   const [showFilters, setShowFilters] = useState(false);
@@ -350,7 +353,7 @@ export function KnowledgeGraph() {
         setHoveredNode(null);
       })
       .on("click", (_, d) => {
-        setSelectedItem(d.item);
+        openReader(setLocation, d.item.id);
       });
 
     simulation.on("tick", () => {
@@ -368,7 +371,7 @@ export function KnowledgeGraph() {
     return () => {
       simulation.stop();
     };
-  }, [nodes, links, setSelectedItem, colors.linkStroke, colors.labelText, colors.hoverStroke]);
+  }, [nodes, links, setLocation, colors.linkStroke, colors.labelText, colors.hoverStroke]);
 
   const handleZoom = (direction: "in" | "out" | "reset") => {
     if (!svgRef.current) return;

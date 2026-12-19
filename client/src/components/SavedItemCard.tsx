@@ -1,4 +1,6 @@
 import { motion } from "framer-motion";
+import { useLocation } from "wouter";
+import { openReader } from "@/lib/nav";
 import { ExternalLink, MoreHorizontal, Trash2, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,18 +9,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { SavedItem } from "@shared/schema";
+import type { ItemSummary } from "@shared/schema";
 import { useEden } from "@/lib/store";
 import { useTheme } from "@/components/ThemeProvider";
 
 interface SavedItemCardProps {
-  item: SavedItem;
+  item: ItemSummary;
   variant?: "default" | "compact" | "featured" | "wide" | "matter" | "matter-scroll" | "matter-grid";
   className?: string;
 }
 
 export function SavedItemCard({ item, variant = "default", className = "" }: SavedItemCardProps) {
-  const { setSelectedItem, deleteItem } = useEden();
+  const { deleteItem } = useEden();
+  const [, setLocation] = useLocation();
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
@@ -34,7 +37,7 @@ export function SavedItemCard({ item, variant = "default", className = "" }: Sav
   };
 
   const handleClick = () => {
-    setSelectedItem(item);
+    openReader(setLocation, item.id);
   };
 
   const handleDelete = (e: React.MouseEvent) => {

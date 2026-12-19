@@ -18,7 +18,7 @@ export default function BookmarkletPage() {
   const token = tokenData?.token || "";
   
   const bookmarkletCode = token 
-    ? `javascript:(function(){var d=document,s=d.createElement('script'),c='_eden_'+Date.now();window[c]=function(r){delete window[c];s.remove();var o=d.createElement('div');o.id='eden-toast';o.style.cssText='position:fixed;top:20px;right:20px;z-index:999999;padding:16px 20px;border-radius:12px;font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,0.3);transition:all 0.3s ease;'+(r.success?'background:#1a2e1a;color:#86efac;border:1px solid #22c55e40;':'background:#2e1a1a;color:#fca5a5;border:1px solid #ef444440;');o.innerHTML=r.success?'<strong>Saved to Eden</strong><br><span style="opacity:0.8">'+r.item.title.slice(0,50)+'</span>':'<strong>Save failed</strong><br><span style="opacity:0.8">'+(r.error||'Unknown error')+'</span>';d.body.appendChild(o);setTimeout(function(){o.style.opacity='0';setTimeout(function(){o.remove()},300)},3000)};s.src='${origin}/api/bookmarklet/save?token=${token}&callback='+c+'&url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(d.title);d.body.appendChild(s)})();`
+    ? `javascript:(function(){var d=document,s=d.createElement('script'),c='_eden_'+Date.now();window[c]=function(r){delete window[c];s.remove();var o=d.createElement('div');o.id='eden-toast';o.style.cssText='position:fixed;top:20px;right:20px;z-index:999999;padding:16px 20px;border-radius:12px;font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,0.3);transition:all 0.3s ease;'+(r.success?'background:#1a2e1a;color:#86efac;border:1px solid #22c55e40;':'background:#2e1a1a;color:#fca5a5;border:1px solid #ef444440;');o.innerHTML=r.success?'<strong>Saved to Orchard</strong><br><span style="opacity:0.8">'+r.item.title.slice(0,50)+'</span>':'<strong>Save failed</strong><br><span style="opacity:0.8">'+(r.error||'Unknown error')+'</span>';d.body.appendChild(o);setTimeout(function(){o.style.opacity='0';setTimeout(function(){o.remove()},300)},3000)};s.src='${origin}/api/bookmarklet/save?token=${token}&callback='+c+'&url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(d.title);d.body.appendChild(s)})();`
     : "";
 
   const handleCopy = async () => {
@@ -76,7 +76,7 @@ export default function BookmarkletPage() {
               Could not load your personal bookmarklet. Please try again.
             </p>
             <a href="/" className="inline-block">
-              <Button variant="outline" data-testid="button-back-home">Back to Eden</Button>
+              <Button variant="outline" data-testid="button-back-home">Back to Orchard</Button>
             </a>
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function BookmarkletPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-accent/20 border border-accent/30">
             <Bookmark className="w-8 h-8 text-accent" />
           </div>
-          <h1 className="font-serif text-4xl">Save to Eden</h1>
+          <h1 className="font-serif text-4xl">Save to Orchard</h1>
           <p className="text-muted-foreground text-lg">
             One-click saving from any webpage
           </p>
@@ -116,7 +116,7 @@ export default function BookmarkletPage() {
               >
                 <GripVertical className="w-4 h-4 opacity-60" />
                 <Bookmark className="w-4 h-4" />
-                Save to Eden
+                Save to Orchard
               </a>
             </div>
 
@@ -131,7 +131,7 @@ export default function BookmarkletPage() {
                 </li>
                 <li className="flex gap-3">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full bg-accent/20 text-accent flex items-center justify-center text-xs font-medium">2</span>
-                  <span>Drag the green "Save to Eden" button above to your bookmarks bar</span>
+                  <span>Drag the green "Save to Orchard" button above to your bookmarks bar</span>
                 </li>
                 <li className="flex gap-3">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full bg-accent/20 text-accent flex items-center justify-center text-xs font-medium">3</span>
@@ -177,7 +177,7 @@ export default function BookmarkletPage() {
             <ol className="space-y-2 text-sm text-muted-foreground">
               <li>1. Copy the code above</li>
               <li>2. Create a new bookmark in your browser</li>
-              <li>3. Name it "Save to Eden"</li>
+              <li>3. Name it "Save to Orchard"</li>
               <li>4. Paste the code as the URL</li>
             </ol>
           </CardContent>
@@ -204,7 +204,7 @@ export default function BookmarkletPage() {
             data-testid="link-back-home"
           >
             <ExternalLink className="w-4 h-4" />
-            Back to Eden
+            Back to Orchard
           </a>
         </div>
       </div>

@@ -64,7 +64,7 @@ export function AppSidebar() {
       <SidebarHeader className="p-4 pb-2">
         <Link href="/">
           <h1 className="font-serif text-2xl tracking-tight cursor-pointer hover:opacity-80 transition-opacity">
-            eden
+            orchard
           </h1>
         </Link>
       </SidebarHeader>
@@ -182,7 +182,7 @@ export function AppSidebar() {
           data-testid="button-open-chat"
         >
           <MessageCircle className="w-4 h-4" />
-          <span>Ask Eden</span>
+          <span>Ask Orchard</span>
         </SidebarMenuButton>
         <SidebarMenuButton asChild className="rounded-xl">
           <Link href="/settings" data-testid="link-settings">

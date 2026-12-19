@@ -8,8 +8,11 @@ import pLimit from "p-limit";
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const pdfParse = require("pdf-parse");
-import { insertSavedItemSchema, updateSavedItemSchema, chatRequestSchema, type InsertSavedItem, type SavedItem } from "@shared/schema";
+import { insertSavedItemSchema, updateSavedItemSchema, chatRequestSchema, toSummary, type InsertSavedItem, type SavedItem } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
+import { extractArticle, blocksToText, findMetaImage } from "./extract";
+import { stripUnstorable } from "./clean";
+import type { Block } from "@shared/schema";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -54,7 +57,14 @@ function extractBookmarkUrls(htmlContent: string): { url: string; title: string 
   return bookmarks;
 }
 
-async function extractContentFromFile(buffer: Buffer, filename: string, mimetype: string): Promise<{ title: string; content: string; isBookmarks?: boolean; bookmarkUrls?: { url: string; title: string }[] }> {
+type ExtractedFile = { title: string; content: string; isBookmarks?: boolean; bookmarkUrls?: { url: string; title: string }[] };
+
+/** Whatever the file holds, the text that comes out is safe to store (no NUL characters). */
+async function extractContentFromFile(buffer: Buffer, filename: string, mimetype: string): Promise<ExtractedFile> {
+  return stripUnstorable(await readFileContent(buffer, filename, mimetype));
+}
+
+async function readFileContent(buffer: Buffer, filename: string, mimetype: string): Promise<ExtractedFile> {
   const ext = filename.toLowerCase().split(".").pop() || "";
   
   if (mimetype === "application/pdf" || ext === "pdf") {
@@ -132,11 +142,35 @@ async function extractContentFromFile(buffer: Buffer, filename: string, mimetype
   throw new Error(`Unsupported file type: ${mimetype}`);
 }
 
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
+/** Built on first use, so Orchard boots and saves without a key; AI steps then fall back. */
+let anthropicClient: Anthropic | null = null;
+export function ai(): Anthropic {
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error("NO_AI_KEY");
+  anthropicClient ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  return anthropicClient;
+}
 
-async function extractContentFromUrl(url: string): Promise<{ title: string; content: string; domain: string; favicon: string; imageUrl?: string }> {
+/** A page is read up to this many bytes; the rest is dropped and what was read is parsed. */
+const MAX_PAGE_BYTES = 3 * 1024 * 1024;
+
+/** Read a response body as UTF-8 text, stopping once `limit` bytes are in. */
+async function readCapped(response: globalThis.Response, limit: number): Promise<string> {
+  if (!response.body) return (await response.text()).slice(0, limit);
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+  while (total < limit) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = Buffer.from(value.buffer, value.byteOffset, Math.min(value.byteLength, limit - total));
+    chunks.push(chunk);
+    total += chunk.length;
+  }
+  if (total >= limit) await reader.cancel().catch(() => undefined);
+  return Buffer.concat(chunks).toString("utf-8");
+}
+
+async function extractContentFromUrl(url: string): Promise<{ title: string; content: string; domain: string; favicon: string; imageUrl?: string; blocks?: Block[]; byline?: string; siteName?: string; lang?: string; excerpt?: string }> {
   try {
     const urlObj = new URL(url);
     const domain = urlObj.hostname.replace("www.", "");
@@ -144,7 +178,7 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
     
     console.log(`[URL] Fetching content from: ${url}`);
     
-    // Fetch the actual webpage content
+    // Fetch the actual webpage content. The timer runs until the body is read, not only until the headers come.
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
     
@@ -157,31 +191,44 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
         },
         signal: controller.signal,
       });
-      clearTimeout(timeoutId);
       
       if (!response.ok) {
+        clearTimeout(timeoutId);
         console.log(`[URL] HTTP error ${response.status} for ${url}`);
         return {
           title: domain,
           content: `Failed to fetch content from ${url} (HTTP ${response.status})`,
           domain,
           favicon,
+          blocks: [],
         };
       }
       
-      const html = await response.text();
-      console.log(`[URL] Received ${html.length} bytes from ${url}`);
+      const html = await readCapped(response, MAX_PAGE_BYTES);
+      clearTimeout(timeoutId);
+      console.log(`[URL] Received ${html.length} characters from ${url}`);
       
-      // Extract title
+      const article = extractArticle(html, url);
+      if (article) {
+        const content = blocksToText(article.blocks);
+        console.log(`[URL] Extracted ${article.blocks.length} blocks (${content.length} chars), title: "${article.title.slice(0, 50)}..."`);
+        return {
+          title: (article.title || domain).slice(0, 200),
+          content: content.slice(0, 50000),
+          domain,
+          favicon,
+          imageUrl: article.imageUrl,
+          blocks: article.blocks,
+          byline: article.byline,
+          siteName: article.siteName,
+          lang: article.lang,
+          excerpt: article.excerpt,
+        };
+      }
+
+      // No article found: keep the page's text so the save still has something to read.
       const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
       const title = titleMatch ? titleMatch[1].trim().slice(0, 200) : domain;
-      
-      // Extract OG image if available
-      const ogImageMatch = html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) ||
-                           html.match(/<meta\s+content=["']([^"']+)["']\s+property=["']og:image["']/i);
-      const imageUrl = ogImageMatch ? ogImageMatch[1] : undefined;
-      
-      // Extract text content
       const textContent = html
         .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
         .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
@@ -191,15 +238,14 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
         .replace(/<[^>]+>/g, " ")
         .replace(/\s+/g, " ")
         .trim();
-      
-      console.log(`[URL] Extracted ${textContent.length} chars, title: "${title.slice(0, 50)}..."`);
-      
+      console.log(`[URL] No article found; kept ${textContent.length} chars of page text for search`);
       return {
         title,
         content: textContent.slice(0, 50000),
         domain,
         favicon,
-        imageUrl,
+        imageUrl: findMetaImage(html, url),
+        blocks: [],
       };
     } catch (fetchError) {
       clearTimeout(timeoutId);
@@ -210,6 +256,7 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
           content: `Request timed out while fetching ${url}`,
           domain,
           favicon,
+          blocks: [],
         };
       }
       throw fetchError;
@@ -226,7 +273,7 @@ async function analyzeContentWithAI(content: string, title: string): Promise<{
   concepts: string[];
 }> {
   try {
-    const message = await anthropic.messages.create({
+    const message = await ai().messages.create({
       model: "claude-sonnet-4-5",
       max_tokens: 512,
       messages: [
@@ -269,7 +316,7 @@ async function findConnectionsWithAI(newItem: { title: string; summary: string; 
       `${item.id}|${item.title}|${item.tags.slice(0, 3).join(",")}`
     ).join("\n");
 
-    const message = await anthropic.messages.create({
+    const message = await ai().messages.create({
       model: "claude-sonnet-4-5",
       max_tokens: 256,
       messages: [
@@ -307,13 +354,13 @@ async function chatWithAI(message: string, items: { id: string; title: string; s
       `- "${item.title}" (${item.tags.join(", ")}): ${item.summary}`
     ).join("\n");
 
-    const aiMessage = await anthropic.messages.create({
+    const aiMessage = await ai().messages.create({
       model: "claude-sonnet-4-5",
       max_tokens: 1024,
       messages: [
         {
           role: "user",
-          content: `You are Eden, an intelligent personal knowledge management assistant. You help users navigate their saved content, find connections, and get insights.
+          content: `You are Orchard, an intelligent personal knowledge management assistant. You help users navigate their saved content, find connections, and get insights.
 
 The user has saved these items:
 ${itemContext || "No items saved yet."}
@@ -352,9 +399,20 @@ export async function registerRoutes(
     try {
       const userId = req.user!.id;
       const items = await storage.getItemsByUser(userId);
-      res.json(items);
+      // The list carries no article text; `/api/items/:id` has it.
+      res.json(items.map(toSummary));
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch items" });
+    }
+  });
+
+  // Everything, text included: the export in Settings. Before `/api/items/:id` so "export" is not read as an id.
+  app.get("/api/items/export", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      res.json(await storage.getItemsByUser(userId));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to export items" });
     }
   });
 
@@ -418,6 +476,11 @@ export async function registerRoutes(
         const enrichedData = {
           title: title || extracted.title,
           content: extracted.content,
+          blocks: extracted.blocks,
+          byline: extracted.byline,
+          siteName: extracted.siteName,
+          lang: extracted.lang,
+          excerpt: extracted.excerpt,
           summary: analysis.summary,
           tags: analysis.tags,
           concepts: analysis.concepts,
@@ -495,6 +558,11 @@ export async function registerRoutes(
       const enrichedData = {
         title: extracted.title,
         content: extracted.content,
+        blocks: extracted.blocks,
+        byline: extracted.byline,
+        siteName: extracted.siteName,
+        lang: extracted.lang,
+        excerpt: extracted.excerpt,
         summary: analysis.summary,
         tags: analysis.tags,
         concepts: analysis.concepts,
@@ -542,7 +610,7 @@ export async function registerRoutes(
       if (!updated) {
         return res.status(404).json({ error: "Item not found" });
       }
-      res.json(updated);
+      res.json(toSummary(updated));
     } catch (error) {
       res.status(500).json({ error: "Failed to update item" });
     }
@@ -570,7 +638,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Search query is required" });
       }
       const results = await storage.searchItems(userId, query);
-      res.json(results);
+      res.json(results.map(toSummary));
     } catch (error) {
       res.status(500).json({ error: "Search failed" });
     }
@@ -607,58 +675,6 @@ export async function registerRoutes(
       res.json(concepts);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch concepts" });
-    }
-  });
-
-  // Enrichment endpoint - AI-suggested external resources
-  app.post("/api/enrichment", isAuthenticated, async (req: any, res: Response) => {
-    try {
-      const { title, summary, tags, concepts } = req.body;
-      
-      if (!title || !summary) {
-        return res.status(400).json({ error: "Title and summary are required" });
-      }
-
-      const anthropic = new Anthropic();
-      const response = await anthropic.messages.create({
-        model: "claude-sonnet-4-5-20250514",
-        max_tokens: 1024,
-        messages: [{
-          role: "user",
-          content: `Based on this saved article, suggest 3-5 high-quality external resources that would enrich the reader's understanding. These should be real, authoritative sources.
-
-Article Title: ${title}
-Summary: ${summary}
-Tags: ${tags?.join(", ") || "none"}
-Key Concepts: ${concepts?.join(", ") || "none"}
-
-Return a JSON array of enrichment suggestions. Each suggestion should have:
-- title: A descriptive title for the resource
-- description: Brief description of what they'll learn (1-2 sentences)
-- type: One of "article", "video", "book", "course", "tool", "research"
-- source: The authoritative source/publication name
-
-Example format:
-[{"title":"Deep Work by Cal Newport","description":"Explores focused productivity and minimizing distractions in knowledge work.","type":"book","source":"Penguin Random House"}]
-
-Return ONLY the JSON array, no other text.`
-        }]
-      });
-
-      const content = response.content[0];
-      if (content.type !== "text") {
-        return res.json({ suggestions: [] });
-      }
-
-      try {
-        const suggestions = JSON.parse(content.text);
-        res.json({ suggestions: Array.isArray(suggestions) ? suggestions : [] });
-      } catch {
-        res.json({ suggestions: [] });
-      }
-    } catch (error) {
-      console.error("Enrichment error:", error);
-      res.status(500).json({ error: "Failed to generate enrichment suggestions" });
     }
   });
 
@@ -702,6 +718,11 @@ Return ONLY the JSON array, no other text.`
           const enrichedData = {
             title: extracted.title,
             content: extracted.content,
+          blocks: extracted.blocks,
+          byline: extracted.byline,
+          siteName: extracted.siteName,
+          lang: extracted.lang,
+          excerpt: extracted.excerpt,
             summary: analysis.summary,
             tags: analysis.tags,
             concepts: analysis.concepts,
@@ -799,6 +820,11 @@ Return ONLY the JSON array, no other text.`
           const enrichedData = {
             title: extracted.title,
             content: extracted.content,
+          blocks: extracted.blocks,
+          byline: extracted.byline,
+          siteName: extracted.siteName,
+          lang: extracted.lang,
+          excerpt: extracted.excerpt,
             summary: analysis.summary,
             tags: analysis.tags,
             concepts: analysis.concepts,
@@ -921,6 +947,11 @@ Return ONLY the JSON array, no other text.`
               const enrichedData = {
                 title: bookmark.title || urlExtracted.title,
                 content: urlExtracted.content,
+          blocks: urlExtracted.blocks,
+          byline: urlExtracted.byline,
+          siteName: urlExtracted.siteName,
+          lang: urlExtracted.lang,
+          excerpt: urlExtracted.excerpt,
                 summary: analysis.summary,
                 tags: analysis.tags,
                 concepts: analysis.concepts,
@@ -1063,6 +1094,11 @@ Return ONLY the JSON array, no other text.`
                 const enrichedData = {
                   title: bookmark.title || urlExtracted.title,
                   content: urlExtracted.content,
+          blocks: urlExtracted.blocks,
+          byline: urlExtracted.byline,
+          siteName: urlExtracted.siteName,
+          lang: urlExtracted.lang,
+          excerpt: urlExtracted.excerpt,
                   summary: analysis.summary,
                   tags: analysis.tags,
                   concepts: analysis.concepts,

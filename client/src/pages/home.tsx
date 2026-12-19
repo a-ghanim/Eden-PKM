@@ -53,7 +53,7 @@ export default function HomePage() {
           </div>
 
           <p className="text-lg text-muted-foreground mb-10 max-w-md mx-auto">
-            Eden captures, organizes, and resurfaces knowledge from across the web. Start by saving your first URL.
+            Orchard captures, organizes, and resurfaces knowledge from across the web. Start by saving your first URL.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -73,7 +73,7 @@ export default function HomePage() {
               className="h-12 px-6 rounded-xl"
             >
               <Sparkles className="w-4 h-4 mr-2" />
-              Ask Eden anything
+              Ask Orchard anything
             </Button>
           </div>
         </motion.div>

@@ -71,7 +71,7 @@ export default function LandingPage({ onSignIn }: LandingPageProps) {
               className="text-xl md:text-2xl text-white/70 mb-10 max-w-lg leading-relaxed"
               data-testid="text-hero-subheadline"
             >
-              Eden captures, connects, and resurfaces your saved content. 
+              Orchard captures, connects, and resurfaces your saved content. 
               No more tab graveyard. No more forgotten bookmarks.
             </motion.p>
 
@@ -132,7 +132,7 @@ export default function LandingPage({ onSignIn }: LandingPageProps) {
         >
           <h2 className="font-serif text-4xl md:text-5xl mb-4" data-testid="text-features-headline">How it works</h2>
           <p className="text-muted-foreground text-xl max-w-xl" data-testid="text-features-subheadline">
-            Save anything. Eden handles the rest.
+            Save anything. Orchard handles the rest.
           </p>
         </motion.div>
 
@@ -159,7 +159,7 @@ export default function LandingPage({ onSignIn }: LandingPageProps) {
                 <div>
                   <h3 className="font-serif text-2xl mb-2">Capture Anything</h3>
                   <p className="text-muted-foreground">
-                    Save URLs with one click, batch import bookmarks, or upload files. Eden accepts it all.
+                    Save URLs with one click, batch import bookmarks, or upload files. Orchard accepts it all.
                   </p>
                 </div>
               </div>
@@ -287,7 +287,7 @@ export default function LandingPage({ onSignIn }: LandingPageProps) {
                 Visualize how your ideas connect. Watch clusters emerge as you save more content.
               </p>
               <p className="text-muted-foreground/70 text-sm">
-                The more you save, the smarter it gets. Eden maps relationships between concepts, people, and ideas across everything you capture.
+                The more you save, the smarter it gets. Orchard maps relationships between concepts, people, and ideas across everything you capture.
               </p>
             </div>
           </motion.div>
@@ -301,7 +301,7 @@ export default function LandingPage({ onSignIn }: LandingPageProps) {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div>
               <p className="text-muted-foreground mb-1">Your second brain, powered by AI.</p>
-              <p className="text-muted-foreground/60 text-sm">&copy; 2026 Eden. All rights reserved.</p>
+              <p className="text-muted-foreground/60 text-sm">&copy; 2026 Orchard. All rights reserved.</p>
             </div>
             <div className="flex gap-8">
               <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-footer-privacy">Privacy</a>
@@ -310,7 +310,7 @@ export default function LandingPage({ onSignIn }: LandingPageProps) {
             </div>
           </div>
           
-          {/* Oversized eden wordmark */}
+          {/* Oversized orchard wordmark */}
           <motion.h2
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
@@ -319,7 +319,7 @@ export default function LandingPage({ onSignIn }: LandingPageProps) {
             className="font-serif text-[8rem] sm:text-[12rem] md:text-[16rem] lg:text-[20rem] leading-[0.8] -ml-2 md:-ml-4 text-foreground/10 select-none"
             data-testid="text-footer-wordmark"
           >
-            eden
+            orchard
           </motion.h2>
         </div>
       </footer>

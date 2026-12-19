@@ -40,7 +40,7 @@ export function CaptureModal() {
       const item = await response.json();
       addItem(item);
       toast({
-        title: "Saved to Eden",
+        title: "Saved to Orchard",
         description: `"${item.title}" has been captured.`,
       });
       setUrl("");
