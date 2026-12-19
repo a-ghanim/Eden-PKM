@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 
-export type AskStatus = "streaming" | "done" | "cut" | "stopped" | "refused" | "busy" | "limit" | "no_ai" | "failed";
+/** "stopped" is a stream that dropped; "cancelled" is the reader pressing Stop. */
+export type AskStatus = "streaming" | "done" | "cut" | "stopped" | "cancelled" | "refused" | "busy" | "limit" | "no_ai" | "failed";
 
 export interface AskTurn {
   id: number;
@@ -10,6 +11,19 @@ export interface AskTurn {
   passage?: string;
   answer: string;
   status: AskStatus;
+  /** While Ask again is running: the answer it replaces, kept on screen until the first new text arrives. */
+  previous?: { answer: string; status: "done" | "cut" };
+  /** Ask again ended with no new text: the old answer is back, and this is how the new run ended. */
+  failure?: AskStatus;
+}
+
+/** A re-run that ends with no text gives the old answer back; one that has text no longer needs it. */
+function settle(turn: AskTurn): AskTurn {
+  if (!turn.previous) return turn;
+  if (turn.answer) return { ...turn, previous: undefined };
+  if (turn.status === "streaming") return turn;
+  const { answer, status } = turn.previous;
+  return { ...turn, answer, status, previous: undefined, failure: turn.status };
 }
 
 const STATUS_KEY = ["/api/ai/status"];
@@ -39,15 +53,29 @@ export function useAsk(itemId: string) {
   // Leaving the article stops the answer that's still coming.
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  /** A turn still streaming becomes cancelled, with the text that already arrived; any other status stays. */
+  const markCancelled = useCallback(
+    (id?: number) =>
+      setTurns((all) =>
+        all.map((turn) => (turn.status === "streaming" && (id === undefined || turn.id === id) ? settle({ ...turn, status: "cancelled" }) : turn)),
+      ),
+    [],
+  );
+
   const run = useCallback(
     async (id: number, question: string, passage: string | undefined, history: AskTurn[]) => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
-      const update = (patch: Partial<AskTurn> | ((turn: AskTurn) => Partial<AskTurn>)) =>
+      // Whatever this request was aborted for, nothing it was still going to say lands afterwards.
+      const update = (patch: Partial<AskTurn> | ((turn: AskTurn) => Partial<AskTurn>)) => {
+        if (controller.signal.aborted) return;
         setTurns((all) =>
-          all.map((turn) => (turn.id === id ? { ...turn, ...(typeof patch === "function" ? patch(turn) : patch) } : turn)),
+          all.map((turn) => (turn.id === id ? settle({ ...turn, ...(typeof patch === "function" ? patch(turn) : patch) }) : turn)),
         );
+      };
+      // An earlier answer this request cut off is marked as stopped, never left streaming.
+      setTurns((all) => all.map((turn) => (turn.id !== id && turn.status === "streaming" ? settle({ ...turn, status: "cancelled" }) : turn)));
 
       try {
         const res = await fetch(`/api/items/${encodeURIComponent(itemId)}/ask`, {
@@ -112,35 +140,54 @@ export function useAsk(itemId: string) {
         // A stream that dropped keeps what arrived and says it stopped.
         if (!ended) update((turn) => ({ status: turn.answer ? "stopped" : "failed" }));
       } catch {
-        if (!controller.signal.aborted) update({ status: "failed" });
+        // A line that didn't parse, or a connection that broke, after text arrived keeps that text.
+        if (!controller.signal.aborted) update((turn) => ({ status: turn.answer ? "stopped" : "failed" }));
+        else if (abortRef.current === controller) markCancelled(id);
       }
     },
-    [itemId],
+    [itemId, markCancelled],
   );
 
+  /** Stops the answer that is coming and keeps what arrived. */
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+    markCancelled();
+  }, [markCancelled]);
+
   const answered = (upTo: AskTurn[]) =>
-    upTo.filter((turn) => (turn.status === "done" || turn.status === "cut") && turn.answer).slice(-HISTORY_TURNS);
+    upTo.filter((turn) => (turn.status === "done" || turn.status === "cut" || turn.status === "cancelled") && turn.answer).slice(-HISTORY_TURNS);
 
   const ask = useCallback(
-    (question: string, passage?: string) => {
+    (question: string, passage?: string): boolean => {
+      // One answer at a time: a question sent while one is coming is not started.
+      if (turnsRef.current.some((turn) => turn.status === "streaming")) return false;
       const id = nextId.current++;
       const history = answered(turnsRef.current);
-      setTurns((all) => [...all, { id, question, passage, answer: "", status: "streaming" }]);
+      const turn: AskTurn = { id, question, passage, answer: "", status: "streaming" };
+      turnsRef.current = [...turnsRef.current, turn];
+      setTurns((all) => [...all, turn]);
       setActiveId(id);
       void run(id, question, passage, history);
+      return true;
     },
     [run],
   );
 
   const retry = useCallback(
-    (id: number) => {
+    (id: number): boolean => {
       const index = turnsRef.current.findIndex((turn) => turn.id === id);
-      if (index < 0) return;
+      if (index < 0 || turnsRef.current.some((t) => t.status === "streaming")) return false;
       const turn = turnsRef.current[index];
       const history = answered(turnsRef.current.slice(0, index));
-      setTurns((all) => all.map((t) => (t.id === id ? { ...t, answer: "", status: "streaming" } : t)));
+      // Asking again after a finished answer keeps that answer on screen until the new one starts.
+      const previous =
+        (turn.status === "done" || turn.status === "cut") && turn.answer ? { answer: turn.answer, status: turn.status } : undefined;
+      setTurns((all) =>
+        all.map((t) => (t.id === id ? { ...t, answer: "", status: "streaming", previous, failure: undefined } : t)),
+      );
       setActiveId(id);
       void run(id, turn.question, turn.passage, history);
+      return true;
     },
     [run],
   );
@@ -156,6 +203,7 @@ export function useAsk(itemId: string) {
     busy: turns.some((turn) => turn.status === "streaming"),
     ask,
     retry,
+    stop,
   };
 }
 

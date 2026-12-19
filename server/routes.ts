@@ -13,6 +13,7 @@ import { insertSavedItemSchema, updateSavedItemSchema, chatRequestSchema, toSumm
 import { fromZodError } from "zod-validation-error";
 import { extractArticle, blocksToText, findMetaImage } from "./extract";
 import { stripUnstorable } from "./clean";
+import { BlockedUrlError, safeFetch } from "./safeFetch";
 import type { Block } from "@shared/schema";
 
 const upload = multer({
@@ -147,7 +148,10 @@ async function readFileContent(buffer: Buffer, filename: string, mimetype: strin
 const MAX_PAGE_BYTES = 3 * 1024 * 1024;
 
 /** Read a response body as UTF-8 text, stopping once `limit` bytes are in. */
-async function readCapped(response: globalThis.Response, limit: number): Promise<string> {
+async function readCapped(
+  response: Pick<import("undici").Response, "body" | "text">,
+  limit: number,
+): Promise<string> {
   if (!response.body) return (await response.text()).slice(0, limit);
   const reader = response.body.getReader();
   const chunks: Buffer[] = [];
@@ -176,7 +180,8 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
     const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
     
     try {
-      const response = await fetch(url, {
+      // Only public http(s) addresses: never this server, the private network or cloud metadata.
+      const response = await safeFetch(url, {
         headers: {
           "User-Agent": "Mozilla/5.0 (compatible; EdenBot/1.0; +https://eden.app)",
           "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -198,10 +203,12 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
       }
       
       const html = await readCapped(response, MAX_PAGE_BYTES);
+      // Links and the lead image resolve against the page that answered, after any redirects.
+      const pageUrl = response.url || url;
       clearTimeout(timeoutId);
       console.log(`[URL] Received ${html.length} characters from ${url}`);
       
-      const article = extractArticle(html, url);
+      const article = extractArticle(html, pageUrl);
       if (article) {
         const content = blocksToText(article.blocks);
         console.log(`[URL] Extracted ${article.blocks.length} blocks (${content.length} chars), title: "${article.title.slice(0, 50)}..."`);
@@ -237,7 +244,7 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
         content: textContent.slice(0, 50000),
         domain,
         favicon,
-        imageUrl: findMetaImage(html, url),
+        imageUrl: findMetaImage(html, pageUrl),
         blocks: [],
       };
     } catch (fetchError) {
@@ -255,6 +262,7 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
       throw fetchError;
     }
   } catch (error) {
+    if (error instanceof BlockedUrlError) throw error;
     console.error(`[URL] Error extracting content from ${url}:`, error);
     throw new Error(`Failed to extract content from URL: ${error instanceof Error ? error.message : "Unknown error"}`);
   }
@@ -592,6 +600,7 @@ export async function registerRoutes(
       const updatedItem = await storage.getItem(newItem.id, userId);
       res.status(201).json(updatedItem);
     } catch (error) {
+      if (error instanceof BlockedUrlError) return res.status(400).json({ error: error.message });
       console.error("Capture error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Failed to capture URL" });
     }
@@ -660,7 +669,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/collections", async (req: Request, res: Response) => {
+  app.get("/api/collections", isAuthenticated, async (req: Request, res: Response) => {
     try {
       const collections = await storage.getAllCollections();
       res.json(collections);
@@ -669,7 +678,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/concepts", async (req: Request, res: Response) => {
+  app.get("/api/concepts", isAuthenticated, async (req: Request, res: Response) => {
     try {
       const concepts = await storage.getAllConcepts();
       res.json(concepts);

@@ -1,7 +1,7 @@
 {
   "name": "eden-pkm",
   "version": "1.0.0",
-  "description": "AI-powered personal knowledge management — capture, connect, and resurface your saved content",
+  "description": "AI-powered personal knowledge management \u2014 capture, connect, and resurface your saved content",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -72,6 +72,7 @@
     "recharts": "^2.15.2",
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
+    "undici": "^8.14.1",
     "vaul": "^1.1.2",
     "wouter": "^3.3.5",
     "zod": "^3.25.76",
@@ -107,5 +108,8 @@
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.8"
+  },
+  "engines": {
+    "node": ">=22.19"
   }
 }

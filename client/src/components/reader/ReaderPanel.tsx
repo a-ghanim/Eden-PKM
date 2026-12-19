@@ -1,13 +1,14 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { ArrowUp, X } from "lucide-react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowUp, Check, Copy, CornerDownRight, RotateCcw, Square, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Block, Highlight, ItemSummary, SavedItem } from "@shared/schema";
-import { partLang, paragraphNumber, shortDate, sortHighlights, sourceName } from "./lib";
+import { isArabicItem, partLang, paragraphNumber, shortDate, sortHighlights, sourceName } from "./lib";
 import type { PanelTab } from "./ReaderTopBar";
 import { MAX_QUESTION, type AskController, type AskStatus, type AskTurn } from "./useAsk";
 
@@ -18,15 +19,30 @@ const STRINGS = {
   connectedEmpty: "Nothing connects to this yet.",
   tags: "Tags",
   inShort: "In short",
-  wholeArticle: "About the whole article",
-  askIntro: "Reads this article and your other saves.",
+  askIntro: "Reads this article and the rest of your Orchard.",
   askWait: "Wait for this answer, then send.",
   thread: "Questions and answers",
   askPassagePlaceholder: "Ask about this passage…",
   askArticlePlaceholder: "Ask about this article…",
   askUnavailable: "Answers aren't available right now.",
-  starters: ["Explain this simply", "What's the argument here?", "Where else in your Orchard does this come up?"],
+  // A fixed set per scope and per language of the article, not written for each article. The starter is
+  // sent as the reader's own words, so it is in the article's language, and so is the answer.
+  starters: {
+    article: {
+      en: ["Explain this simply", "What's the argument here?", "Where else in my Orchard does this come up?"],
+      ar: ["اشرح المقال ببساطة", "ما حجة الكاتب هنا؟", "أين يرد هذا في محفوظاتي الأخرى؟"],
+    },
+    passage: {
+      en: ["Explain this passage simply", "Why does the author say this?", "Where else in my Orchard does this come up?"],
+      ar: ["اشرح هذا المقطع ببساطة", "لماذا يقول الكاتب هذا؟", "أين يرد هذا في محفوظاتي الأخرى؟"],
+    },
+  },
   send: "Send question",
+  stop: "Stop answer",
+  copyAnswer: "Copy answer",
+  copied: "Copied",
+  copyFailed: "Couldn't copy.",
+  askAgain: "Ask again",
   clearPassage: "Use the whole article",
   closePanel: "Close panel",
   answerFailed: "Couldn't get an answer.",
@@ -34,7 +50,8 @@ const STRINGS = {
   answerLimit: "You've asked a lot this hour. Try again later.",
   answerRefused: "No answer to this one. Try asking another way.",
   answerCut: "The answer was cut short. Ask for a shorter one.",
-  answerStopped: "The answer stopped early.",
+  answerStopped: "The connection dropped.",
+  answerCancelled: "You stopped this answer.",
   answering: "Answering…",
   answerReady: "Answer ready",
   answerReadyCut: "Answer ready. It was cut short.",
@@ -77,7 +94,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
     item, blocks, highlights, connected, tab, variant, askPassage, focusAsk, ask, keptCount,
     onTabChange, onJump, onOpenItem, onClearPassage, onClose,
   } = props;
-  const questionRef = useRef<HTMLInputElement>(null);
+  const questionRef = useRef<HTMLTextAreaElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const question = ask.draft;
   const answersConnected = ask.connected;
@@ -85,6 +102,12 @@ export function ReaderPanel(props: ReaderPanelProps) {
   const activeTurn = ask.turns.find((turn) => turn.id === ask.activeId);
   const lastTurn = ask.turns[ask.turns.length - 1];
   const [waiting, setWaiting] = useState(false);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [copyFailedId, setCopyFailedId] = useState<number | null>(null);
+  const copyTimer = useRef<number>();
+  const composerRef = useRef<HTMLDivElement>(null);
+  // A starter on a touch screen sends without the keyboard; focus goes to the new turn once it exists.
+  const focusNewTurn = useRef(false);
   const [viewportHeight, setViewportHeight] = useState(0);
   const finePointer = () => window.matchMedia("(pointer: fine)").matches;
 
@@ -106,6 +129,11 @@ export function ReaderPanel(props: ReaderPanelProps) {
   const turnCount = ask.turns.length;
   useEffect(() => {
     if (turnCount === 0) return;
+    if (focusNewTurn.current) {
+      focusNewTurn.current = false;
+      const newest = ask.turns[turnCount - 1];
+      if (newest) document.getElementById(`ask-turn-article-${newest.id}`)?.focus({ preventScroll: true });
+    }
     const frame = requestAnimationFrame(() => {
       const turn = document.querySelector<HTMLElement>(`[data-testid="ask-turn-${turnCount - 1}"]`);
       const viewport = turn?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
@@ -118,6 +146,24 @@ export function ReaderPanel(props: ReaderPanelProps) {
     });
     return () => cancelAnimationFrame(frame);
   }, [turnCount]);
+
+  // Opened to type a question: the cursor goes to the field, but never on a touch screen, where it would raise the keyboard.
+  useEffect(() => {
+    if (tab !== "ask" || !focusAsk || !finePointer()) return;
+    const handle = window.setTimeout(() => questionRef.current?.focus({ preventScroll: true }), 50);
+    return () => window.clearTimeout(handle);
+  }, [tab, focusAsk, askPassage]);
+
+  // The field grows from one line to five (the cap is its max height), then scrolls. The draft also
+  // changes from outside, when it is cleared after sending or refilled after a declined question.
+  useLayoutEffect(() => {
+    const field = questionRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+  }, [question, tab]);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
   // The wait note goes when the answer ends.
   useEffect(() => {
@@ -132,27 +178,74 @@ export function ReaderPanel(props: ReaderPanelProps) {
   const sorted = sortHighlights(highlights);
   const summaryShown = item.summary && item.summary.trim() && item.summary.trim() !== (item.excerpt ?? "").trim();
 
-  const send = (text: string) => {
-    ask.ask(text, askPassage?.text);
+  const send = (text: string): boolean => {
+    if (!ask.ask(text, askPassage?.text)) return false;
     // The passage is used once; the turn keeps its own copy.
     if (askPassage) onClearPassage();
+    return true;
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendStarter = (text: string) => {
+    if (!send(text)) return;
+    if (finePointer()) questionRef.current?.focus();
+    else focusNewTurn.current = true;
+  };
+
+  const submit = (e?: React.FormEvent) => {
+    e?.preventDefault();
     const text = question.trim();
-    if (!answersConnected || !text) return;
+    if (!answersConnected || ask.checking || !text) return;
     if (ask.busy) {
       setWaiting(true);
       return;
     }
-    send(text);
+    if (!send(text)) return;
     ask.setDraft("");
     if (finePointer()) questionRef.current?.focus();
   };
 
+  // Stop keeps the text that arrived. Focus goes to the field, or on a touch screen to the turn, so it is never dropped.
+  // The second click of a double-click on Send lands on this button as Stop; it is not a Stop.
+  const stop = (event: React.MouseEvent) => {
+    if (event.detail > 1) return;
+    ask.stop();
+    if (finePointer()) questionRef.current?.focus();
+    else if (activeTurn) document.getElementById(`ask-turn-article-${activeTurn.id}`)?.focus({ preventScroll: true });
+  };
+
+  const clearPassage = () => {
+    onClearPassage();
+    // On a touch screen the box takes focus, not the field, so no keyboard comes up.
+    if (finePointer()) questionRef.current?.focus();
+    else composerRef.current?.focus({ preventScroll: true });
+  };
+
+  const copy = async (turn: AskTurn) => {
+    window.clearTimeout(copyTimer.current);
+    try {
+      await navigator.clipboard.writeText(turn.answer);
+    } catch {
+      setCopiedId(null);
+      setCopyFailedId(turn.id);
+      copyTimer.current = window.setTimeout(() => setCopyFailedId(null), 2000);
+      return;
+    }
+    setCopyFailedId(null);
+    setCopiedId(turn.id);
+    copyTimer.current = window.setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const arabicArticle = isArabicItem(item);
+  const starters = STRINGS.starters[askPassage ? "passage" : "article"][arabicArticle ? "ar" : "en"];
+  const scopeLabel = askPassage ? STRINGS.askPassagePlaceholder : STRINGS.askArticlePlaceholder;
+  const canSend = answersConnected && !ask.checking && question.trim().length > 0;
+  const passageArabic = askPassage ? partLang(askPassage.text) === "ar" : false;
+  const charsLeft = MAX_QUESTION - question.length;
+  // With earlier turns the line above the field is gone; say it there unless the last turn already did.
+  const unavailableShown = !answersConnected && (!hasTurns || lastTurn?.status !== "no_ai");
+
   const retry = (id: number) => {
-    ask.retry(id);
+    if (!ask.retry(id)) return;
     document.getElementById(`ask-turn-article-${id}`)?.focus({ preventScroll: true });
   };
 
@@ -292,19 +385,10 @@ export function ReaderPanel(props: ReaderPanelProps) {
           )}
         </TabsContent>
 
-        <TabsContent value="ask" className="mt-0 p-4" data-testid="panel-ask">
+        <TabsContent value="ask" className={`mt-0 ${hasTurns ? "p-4" : "p-0"}`} tabIndex={hasTurns ? 0 : -1} data-testid="panel-ask">
           <div ref={threadRef}>
-            {summaryShown && !hasTurns && (
-              <section className="mb-6">
-                <h2 className="font-serif text-xl mb-2">{STRINGS.inShort}</h2>
-                <p dir="auto" className="text-sm text-muted-foreground leading-relaxed" data-testid="text-reader-summary">
-                  {item.summary}
-                </p>
-              </section>
-            )}
-
             {hasTurns && (
-              <section aria-label={STRINGS.thread} className="space-y-8" data-testid="area-ask-answer">
+              <section aria-label={STRINGS.thread} className="space-y-10" data-testid="area-ask-answer">
                 {ask.turns.map((turn, index) => (
                   <AskTurnView
                     key={turn.id}
@@ -313,32 +397,13 @@ export function ReaderPanel(props: ReaderPanelProps) {
                     isLast={turn === lastTurn}
                     minHeight={Math.max(0, viewportHeight - 32)}
                     canRetry={!ask.busy}
+                    copied={copiedId === turn.id}
+                    copyFailed={copyFailedId === turn.id}
                     onRetry={() => retry(turn.id)}
+                    onCopy={() => copy(turn)}
                   />
                 ))}
               </section>
-            )}
-
-            {!hasTurns && (
-              <div>
-                <p className="mb-2 text-sm text-muted-foreground" data-testid="text-ask-intro">
-                  {STRINGS.askIntro}
-                </p>
-                <div>
-                  {STRINGS.starters.map((starter, i) => (
-                    <Button
-                      key={starter}
-                      variant="ghost"
-                      className="h-auto w-[calc(100%+1.5rem)] justify-start rounded-lg px-3 py-2.5 -mx-3 text-start text-sm whitespace-normal"
-                      disabled={!answersConnected || ask.busy}
-                      onClick={() => send(starter)}
-                      data-testid={`button-starter-${i + 1}`}
-                    >
-                      {starter}
-                    </Button>
-                  ))}
-                </div>
-              </div>
             )}
           </div>
         </TabsContent>
@@ -346,81 +411,178 @@ export function ReaderPanel(props: ReaderPanelProps) {
 
       {tab === "ask" && (
         <div
-          className={`shrink-0 border-t border-border/30 p-4 ${variant === "sheet" ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : ""}`}
+          className={`flex min-h-0 shrink flex-col px-4 pt-3 ${hasTurns ? "border-t border-border/30" : ""} ${
+            variant === "sheet" ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-4"
+          }`}
           data-testid="footer-ask"
         >
-          <div className="mb-3" data-testid="chip-ask-passage">
-            {askPassage ? (
-              <div dir={partLang(askPassage.text) === "ar" ? "rtl" : "ltr"} className="flex items-start gap-2">
-                <p
-                  dir="auto"
-                  lang={partLang(askPassage.text)}
-                  className={`flex-1 min-w-0 font-reader leading-snug line-clamp-2 border-s-2 border-border ps-3 text-muted-foreground ${
-                    partLang(askPassage.text) === "ar" ? "text-base" : "text-sm"
-                  }`}
-                >
-                  “{askPassage.text}”
+          {!hasTurns && (
+            // Nothing sits above this cluster: the article is what the eye is on, and this is where the hand goes.
+            <div className="mb-3 min-h-0 overflow-y-auto" data-testid="area-ask-start">
+              {summaryShown && (
+                <section className="mb-5">
+                  <h2 className="font-serif text-xl mb-1.5">{STRINGS.inShort}</h2>
+                  <p dir="auto" className="text-sm text-muted-foreground leading-relaxed line-clamp-3" data-testid="text-reader-summary">
+                    {item.summary}
+                  </p>
+                </section>
+              )}
+              {answersConnected ? (
+                <>
+                  <p
+                    dir={arabicArticle ? "rtl" : "ltr"}
+                    className="mb-1 px-2 text-start text-sm text-muted-foreground"
+                    data-testid="text-ask-intro"
+                  >
+                    <bdi dir="ltr">{STRINGS.askIntro}</bdi>
+                  </p>
+                  <ul className="divide-y divide-border/40" data-testid="list-ask-starters">
+                    {starters.map((starter, i) => (
+                      <li key={starter}>
+                        <Button
+                          variant="ghost"
+                          dir={arabicArticle ? "rtl" : "ltr"}
+                          lang={arabicArticle ? "ar" : "en"}
+                          className={`h-auto w-full justify-start gap-3 rounded-lg px-2 py-2.5 text-start font-normal whitespace-normal focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 [@media(pointer:coarse)]:min-h-11 ${
+                            arabicArticle ? "font-reader text-base" : "text-sm"
+                          }`}
+                          disabled={ask.checking || ask.busy}
+                          onClick={() => sendStarter(starter)}
+                          data-testid={`button-starter-${i + 1}`}
+                        >
+                          <CornerDownRight className="text-muted-foreground rtl:-scale-x-100" aria-hidden="true" />
+                          <span>{starter}</span>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p id="ask-unavailable" className="text-sm text-muted-foreground" data-testid="text-ask-unavailable">
+                  {STRINGS.askUnavailable}
                 </p>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 shrink-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
-                  onClick={onClearPassage}
-                  aria-label={STRINGS.clearPassage}
-                  data-testid="button-ask-clear-passage"
-                >
-                  <X className="w-3 h-3" />
-                </Button>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground" data-testid="text-ask-scope">
-                {STRINGS.wholeArticle}
-              </p>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
-          <form onSubmit={submit} className="flex items-center gap-2" data-testid="form-ask">
-            <Input
-              ref={questionRef}
-              value={question}
-              onChange={(e) => ask.setDraft(e.target.value)}
-              placeholder={askPassage ? STRINGS.askPassagePlaceholder : STRINGS.askArticlePlaceholder}
-              aria-label={askPassage ? STRINGS.askPassagePlaceholder : STRINGS.askArticlePlaceholder}
-              aria-describedby={answersConnected ? undefined : "ask-unavailable"}
-              dir="auto"
-              className="[@media(pointer:coarse)]:h-11"
-              autoFocus={focusAsk}
-              maxLength={MAX_QUESTION}
-              data-testid="input-ask-question"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              className="shrink-0 disabled:opacity-30 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
-              disabled={!answersConnected || ask.busy || !question.trim()}
-              aria-label={STRINGS.send}
-              data-testid="button-ask-send"
-            >
-              <ArrowUp className="w-4 h-4" />
-            </Button>
-          </form>
-          {!answersConnected && (
-            <p id="ask-unavailable" className="mt-2 text-sm text-muted-foreground" data-testid="text-ask-unavailable">
+          {hasTurns && unavailableShown && (
+            <p id="ask-unavailable" className="mb-2 text-sm text-muted-foreground" data-testid="text-ask-unavailable">
               {STRINGS.askUnavailable}
             </p>
           )}
+          <form onSubmit={submit} className="shrink-0" data-testid="form-ask">
+          <div
+            ref={composerRef}
+            tabIndex={-1}
+            className="flex flex-col rounded-2xl border border-input bg-card focus:outline-none focus-within:border-ring"
+            data-testid="composer-ask"
+          >
+            {askPassage && (
+              <div
+                dir={passageArabic ? "rtl" : "ltr"}
+                className="flex items-center gap-1 ps-3 pe-1 pt-2"
+                data-testid="chip-ask-passage"
+              >
+                <p
+                  dir="auto"
+                  lang={partLang(askPassage.text)}
+                  className={`min-w-0 flex-1 truncate border-s-2 border-muted-foreground/40 ps-3 font-reader text-muted-foreground ${
+                    passageArabic ? "text-base" : "text-sm"
+                  }`}
+                >
+                  {quoted(askPassage.text)}
+                </p>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                      onClick={clearPassage}
+                      aria-label={STRINGS.clearPassage}
+                      data-testid="button-ask-clear-passage"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{STRINGS.clearPassage}</TooltipContent>
+                </Tooltip>
+              </div>
+            )}
+            {/* The row stays left to right: an Arabic question runs right to left inside the field, and Send stays at the row's end. */}
+            <div dir="ltr" className="flex items-end gap-1 p-1.5">
+              <Textarea
+                ref={questionRef}
+                rows={1}
+                value={question}
+                onChange={(e) => ask.setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+                placeholder={scopeLabel}
+                aria-label={scopeLabel}
+                aria-describedby={
+                  [unavailableShown ? "ask-unavailable" : "", charsLeft <= 100 ? "ask-chars-left" : ""].filter(Boolean).join(" ") || undefined
+                }
+                dir="auto"
+                enterKeyHint="send"
+                disabled={!answersConnected}
+                maxLength={MAX_QUESTION}
+                className="max-h-[8.25rem] min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-2 py-1.5 text-base leading-6 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-base [@media(pointer:coarse)]:max-h-[8.75rem] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5"
+                data-testid="input-ask-question"
+              />
+              {/* One button for Send and Stop, so focus stays put when it changes. */}
+              <Button
+                type={ask.busy ? "button" : "submit"}
+                variant={ask.busy || canSend ? "default" : "ghost"}
+                size="icon"
+                className={`shrink-0 rounded-full [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${
+                  ask.busy || canSend ? "" : "bg-muted text-muted-foreground disabled:opacity-100"
+                }`}
+                disabled={ask.busy ? false : !canSend}
+                onClick={ask.busy ? (event) => stop(event) : undefined}
+                aria-label={ask.busy ? STRINGS.stop : STRINGS.send}
+                data-testid={ask.busy ? "button-ask-stop" : "button-ask-send"}
+              >
+                {ask.busy ? <Square className="!size-3 fill-current" /> : <ArrowUp />}
+              </Button>
+            </div>
+            {charsLeft <= 100 && (
+              <p
+                id="ask-chars-left"
+                dir="ltr"
+                className="px-3.5 pb-2 text-end text-xs text-muted-foreground tabular-nums"
+                data-testid="text-ask-chars-left"
+              >
+                {charsLeft} left
+              </p>
+            )}
+          </div>
+          </form>
           {waiting && ask.busy && (
             <p className="mt-2 text-xs text-muted-foreground" data-testid="text-ask-hint">
               {STRINGS.askWait}
             </p>
           )}
           <p className="sr-only" aria-live="polite" data-testid="text-ask-live">
-            {activeTurn ? liveText(activeTurn.status) : ""}
+            {waiting && ask.busy ? STRINGS.askWait : activeTurn ? liveText(activeTurn.failure ?? activeTurn.status) : ""}
+          </p>
+          <p className="sr-only" aria-live="polite" data-testid="text-ask-copied">
+            {copiedId !== null ? STRINGS.copied : copyFailedId !== null ? STRINGS.copyFailed : ""}
           </p>
         </div>
       )}
     </Tabs>
   );
+}
+
+/** Quotation marks that match the quoted text's language. */
+function quoted(text: string): string {
+  return partLang(text) === "ar" ? `«${text}»` : `“${text}”`;
 }
 
 function liveText(status: AskStatus): string {
@@ -429,6 +591,7 @@ function liveText(status: AskStatus): string {
     case "done": return STRINGS.answerReady;
     case "cut": return STRINGS.answerReadyCut;
     case "stopped": return STRINGS.answerStopped;
+    case "cancelled": return STRINGS.answerCancelled;
     case "refused": return STRINGS.answerRefused;
     case "busy": return STRINGS.answerBusy;
     case "limit": return STRINGS.answerLimit;
@@ -443,86 +606,169 @@ function AskTurnView({
   isLast,
   minHeight,
   canRetry,
+  copied,
+  copyFailed,
   onRetry,
+  onCopy,
 }: {
   turn: AskTurn;
   index: number;
   isLast: boolean;
   minHeight: number;
   canRetry: boolean;
+  copied: boolean;
+  copyFailed: boolean;
   onRetry: () => void;
+  onCopy: () => void;
 }) {
   const streaming = turn.status === "streaming";
   const questionArabic = partLang(turn.question) === "ar";
   const passageArabic = turn.passage ? partLang(turn.passage) === "ar" : false;
-  const answerArabic = partLang(turn.answer) === "ar";
-  const retryable = ["failed", "busy", "limit", "stopped"].includes(turn.status);
+  // Ask again keeps the old answer on screen, dimmed, until the first new text arrives.
+  const replaced = streaming && !turn.answer && turn.previous ? turn.previous.answer : "";
+  const shownAnswer = turn.answer || replaced;
+  const answerArabic = partLang(shownAnswer) === "ar";
+  // Without an answer, the notes sit on the side the question's language reads from.
+  const noteArabic = shownAnswer ? answerArabic : questionArabic;
+  const finished = (turn.status === "done" || turn.status === "cut") && turn.answer !== "";
+  const ending = turn.failure ?? turn.status;
+  // A restored answer has Ask again beside it; Try again is for a turn with no answer.
+  const retryable = !finished && ["failed", "busy", "limit", "stopped", "cancelled"].includes(ending);
   const note =
-    turn.status === "cut" ? STRINGS.answerCut
-    : turn.status === "stopped" ? STRINGS.answerStopped
-    : turn.status === "refused" ? STRINGS.answerRefused
-    : turn.status === "no_ai" ? STRINGS.askUnavailable
-    : turn.status === "busy" ? STRINGS.answerBusy
-    : turn.status === "limit" ? STRINGS.answerLimit
-    : turn.status === "failed" ? STRINGS.answerFailed
+    ending === "cut" ? STRINGS.answerCut
+    : ending === "stopped" ? STRINGS.answerStopped
+    : ending === "cancelled" ? STRINGS.answerCancelled
+    : ending === "refused" ? STRINGS.answerRefused
+    : ending === "no_ai" ? STRINGS.askUnavailable
+    : ending === "busy" ? STRINGS.answerBusy
+    : ending === "limit" ? STRINGS.answerLimit
+    : ending === "failed" ? STRINGS.answerFailed
     : null;
+  const actionClass =
+    "h-8 w-8 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
   return (
     <article
       id={`ask-turn-article-${turn.id}`}
       tabIndex={-1}
       aria-labelledby={`ask-question-${turn.id}`}
       aria-busy={streaming}
-      className={`space-y-3 focus:outline-none ${index > 0 ? "border-t border-border/30 pt-8" : ""}`}
+      className="space-y-4 focus:outline-none"
       style={isLast ? { minHeight } : undefined}
       data-testid={`ask-turn-${index}`}
     >
-      <div className="space-y-1.5">
-        {turn.passage && (
+      <div className="flex justify-end">
+        <div className="w-fit max-w-[85%] space-y-1.5 rounded-2xl bg-secondary px-4 py-2.5 text-secondary-foreground">
+          {turn.passage && (
+            <p
+              dir="auto"
+              lang={partLang(turn.passage)}
+              className={`font-reader leading-snug line-clamp-2 border-s-2 border-muted-foreground/40 ps-3 ${
+                passageArabic ? "text-base text-foreground/70" : "text-sm text-muted-foreground"
+              }`}
+            >
+              {quoted(turn.passage)}
+            </p>
+          )}
           <p
-            dir="auto"
-            lang={partLang(turn.passage)}
-            className={`font-reader leading-snug line-clamp-2 border-s-2 border-border ps-3 ${
-              passageArabic ? "text-base text-foreground/70" : "text-sm text-muted-foreground"
-            }`}
+            id={`ask-question-${turn.id}`}
+            dir={questionArabic ? "rtl" : "ltr"}
+            lang={partLang(turn.question)}
+            className={`break-words ${questionArabic ? "font-reader text-base font-semibold" : "text-sm font-medium"}`}
+            data-testid={`text-ask-question-${index}`}
           >
-            “{turn.passage}”
+            {turn.question}
           </p>
-        )}
-        <p
-          id={`ask-question-${turn.id}`}
-          dir={questionArabic ? "rtl" : "ltr"}
-          lang={partLang(turn.question)}
-          className={questionArabic ? "font-reader text-base font-semibold" : "text-sm font-medium"}
-          data-testid={`text-ask-question-${index}`}
-        >
-          {turn.question}
-        </p>
+        </div>
       </div>
-      {streaming && !turn.answer && (
+      {streaming && !shownAnswer && (
         <div className="space-y-2" data-testid="skeleton-ask-answer">
           <Skeleton className="h-4 w-3/4" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-2/3" />
         </div>
       )}
-      {turn.answer && (
+      {shownAnswer && (
         <div
           // The base direction follows the answer's main language, so an English answer that opens
           // a line with an Arabic title stays left to right (and the other way round).
           dir={answerArabic ? "rtl" : "ltr"}
-          lang={partLang(turn.answer)}
-          className={`font-reader max-w-[34rem] space-y-3 ${answerArabic ? "text-[1.1875rem] leading-[1.9]" : "text-base leading-relaxed"}`}
+          lang={partLang(shownAnswer)}
+          className={`font-reader max-w-[34rem] space-y-3 ${answerArabic ? "text-[1.1875rem] leading-[1.9]" : "text-lg leading-[1.7]"} ${
+            replaced ? "opacity-50" : ""
+          }`}
           data-testid={`text-ask-answer-${index}`}
         >
-          <AnswerText text={turn.answer} arabic={answerArabic} />
+          <AnswerText text={shownAnswer} arabic={answerArabic} />
+        </div>
+      )}
+      {/* The answer is still coming: under the growing text, or under the old one while Ask again runs. */}
+      {streaming && shownAnswer && (
+        <div dir={answerArabic ? "rtl" : "ltr"} className="flex gap-1.5" aria-hidden="true" data-testid={`dots-ask-${index}`}>
+          {[0, 1, 2].map((dot) => (
+            <span
+              key={dot}
+              className="h-1.5 w-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse"
+              style={{ animationDelay: `${dot * 200}ms` }}
+            />
+          ))}
+        </div>
+      )}
+      {finished && (
+        <div dir={answerArabic ? "rtl" : "ltr"} className="-mx-2 flex items-center gap-3" data-testid={`actions-ask-${index}`}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={actionClass}
+                onClick={onCopy}
+                aria-label={STRINGS.copyAnswer}
+                data-testid={`button-ask-copy-${index}`}
+              >
+                <span className="relative block h-4 w-4">
+                  <Copy
+                    className={`absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none ${copied ? "opacity-0" : "opacity-100"}`}
+                  />
+                  <Check
+                    className={`absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none ${copied ? "opacity-100" : "opacity-0"}`}
+                  />
+                </span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{STRINGS.copyAnswer}</TooltipContent>
+          </Tooltip>
+          {canRetry && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={actionClass}
+                  onClick={onRetry}
+                  aria-label={STRINGS.askAgain}
+                  data-testid={`button-ask-again-${index}`}
+                >
+                  <RotateCcw />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{STRINGS.askAgain}</TooltipContent>
+            </Tooltip>
+          )}
+          {copyFailed && (
+            <span dir="ltr" className="text-xs text-muted-foreground" data-testid={`text-ask-copy-failed-${index}`}>
+              {STRINGS.copyFailed}
+            </span>
+          )}
         </div>
       )}
       {note && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted-foreground">{note}</p>
+        <div dir={noteArabic ? "rtl" : "ltr"} className="flex flex-wrap items-center gap-3">
+          <p dir="ltr" className="text-sm text-muted-foreground">{note}</p>
           {retryable && canRetry && (
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               className="[@media(pointer:coarse)]:min-h-11"
               onClick={onRetry}
