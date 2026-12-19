@@ -53,6 +53,7 @@ import {
   type SelectionInfo,
 } from "@/components/reader/lib";
 import { cancelDelete, commitDelete, holdDelete } from "@/components/reader/pendingDelete";
+import { useAsk } from "@/components/reader/useAsk";
 import { useSpeech } from "@/components/reader/useSpeech";
 
 const STRINGS = {
@@ -346,6 +347,8 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
   const [panelTab, setPanelTab] = useState<PanelTab | null>(null);
   const [askPassage, setAskPassage] = useState<AskPassage | null>(null);
   const [focusAsk, setFocusAsk] = useState(false);
+  // The Ask thread lives here, so it survives the panel closing and the phone sheet swapping in.
+  const ask = useAsk(item.id);
   const keptRef = useRef<HTMLButtonElement>(null);
   const askRef = useRef<HTMLButtonElement>(null);
   const listenRef = useRef<HTMLButtonElement>(null);
@@ -909,6 +912,7 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
       variant={sheetMode ? "sheet" : "panel"}
       askPassage={panelTab ? askPassage : shownAsk.current}
       focusAsk={focusAsk}
+      ask={ask}
       keptCount={highlights.length}
       onTabChange={(tab) => {
         setFocusAsk(false);
