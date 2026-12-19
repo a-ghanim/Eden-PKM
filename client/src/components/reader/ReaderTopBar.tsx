@@ -169,7 +169,7 @@ export const ReaderTopBar = forwardRef<HTMLElement, ReaderTopBarProps>(function 
             <img
               src={item.favicon}
               alt=""
-              className="w-4 h-4 rounded shrink-0"
+              className="w-4 h-4 rounded shrink-0 object-contain"
               onError={(e) => {
                 e.currentTarget.style.display = "none";
               }}
@@ -297,7 +297,7 @@ export const ReaderTopBar = forwardRef<HTMLElement, ReaderTopBarProps>(function 
             <DropdownMenuSeparator className="my-2" />
             <DropdownMenuItem
               onSelect={onDelete}
-              className={`${touch} text-destructive focus:text-destructive`}
+              className={`${touch} text-destructive-text focus:text-destructive-text`}
               data-testid="menu-item-delete-save"
             >
               {STRINGS.deleteSave}

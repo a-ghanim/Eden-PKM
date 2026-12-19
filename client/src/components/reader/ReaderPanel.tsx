@@ -169,7 +169,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
                       <img
                         src={other.favicon}
                         alt=""
-                        className="w-4 h-4 mt-1 rounded shrink-0"
+                        className="w-4 h-4 mt-1 rounded shrink-0 object-contain"
                         onError={(e) => {
                           e.currentTarget.style.visibility = "hidden";
                         }}

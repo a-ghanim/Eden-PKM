@@ -47,6 +47,8 @@
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 70% 50%;
+  /* Red text on the page or a menu (4.5:1 or more); --destructive stays the fill behind white text. */
+  --destructive-text: 0 85% 68%;
   --destructive-foreground: 0 0% 100%;
 
   --input: 0 0% 18%;
@@ -124,6 +126,8 @@
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 70% 50%;
+  /* Red text on the page or a menu (4.5:1 or more); --destructive stays the fill behind white text. */
+  --destructive-text: 0 70% 42%;
   --destructive-foreground: 0 0% 100%;
 
   --input: 45 15% 85%;

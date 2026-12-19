@@ -30,7 +30,7 @@ const SEEDS: Seed[] = [
       { text: "this double feeling of anxiety and nostalgia is as old as literacy itself" },
       {
         text: "For this invention will produce forgetfulness in the minds of those who learn to use it",
-        note: "Thamus to Theuth. The same complaint people make about search, and about Eden.",
+        note: "Thamus to Theuth. The same complaint people make about search, and about Orchard.",
       },
       { text: "they must use the ‘measuring line of the mind’ to compose a mental model" },
     ],

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -98,6 +99,14 @@ function ReaderEmpty({ title, hint, children, testId }: EmptyProps) {
 }
 
 export function NotFoundState({ onBack }: { onBack: () => void }) {
+  // The tab says what happened, not just the app's name.
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "Save not found · Orchard";
+    return () => {
+      document.title = previous;
+    };
+  }, []);
   return (
     <ReaderEmpty title={STRINGS.notFound} testId="state-reader-not-found">
       <Button variant="outline" onClick={onBack} data-testid="button-not-found-back">
@@ -254,7 +263,7 @@ export function ReaderEnd({
             <img
               src={next.favicon}
               alt=""
-              className="w-5 h-5 rounded shrink-0"
+              className="w-5 h-5 rounded shrink-0 object-contain"
               onError={(e) => {
                 e.currentTarget.style.visibility = "hidden";
               }}

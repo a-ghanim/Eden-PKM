@@ -381,7 +381,7 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
   useEffect(() => {
     if (panelTab === null || focusAsk) return;
     const handle = window.setTimeout(() => {
-      document.querySelector<HTMLElement>('[data-testid="panel-reader"] [role="tab"][data-state="active"]')?.focus();
+      document.querySelector<HTMLElement>('[data-testid="panel-reader"] [role="tab"][data-state="active"]')?.focus({ preventScroll: true });
     }, 50);
     return () => window.clearTimeout(handle);
   }, [panelTab === null, focusAsk]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -443,6 +443,8 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
     const last = item.lastBlock ?? 0;
     const resume = hasText && last > 0 && last < blocks.length - 2 && !item.isRead;
     if (resume) scrollBlockToThird(last, false);
+    // Opened at the top (near the end, or already read): Listen and the saved place start from the top too.
+    else currentBlockRef.current = 0;
     restY.current = window.scrollY;
     resumedRef.current = true;
     // Only the page itself moving counts: a key or wheel turn inside the panel, or Tab, moves nothing.
@@ -1036,7 +1038,8 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
           <SheetContent side="bottom" className="h-[75%] p-0 rounded-t-2xl" data-testid="sheet-reader">
             <SheetTitle className="sr-only">{STRINGS.panelName}</SheetTitle>
             <SheetDescription className="sr-only">{STRINGS.panelDescription}</SheetDescription>
-            {panelNode}
+            {/* On a tablet the sheet spans the screen; its contents keep a reading width, centred. */}
+            <div className="mx-auto flex h-full w-full max-w-2xl min-h-0 flex-col">{panelNode}</div>
           </SheetContent>
         </Sheet>
       )}
