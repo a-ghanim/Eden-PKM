@@ -60,12 +60,19 @@ Two parts, both on the Workers free plan, the same way 1-Lab runs:
 - **`orchard-api`**, a Worker (`wrangler.jsonc`): rate limits each visitor, then hands the request
   to the Durable Object, which runs Express next to its SQLite. It has no public address of its own.
 
-Claude is meant to be reached through Workload Identity Federation, so no API key is stored: the
-API passes a `CLAUDE` binding to the SDK when the Worker has one (`server/ai.ts`). To turn it on, create
-a service account, Cloudflare's issuer and a federation rule in Anthropic, as in Cloudflare's
-[Anthropic federated credentials](https://developers.cloudflare.com/workers/configuration/federated-credentials/anthropic/)
-guide. Then add a `federated_credentials` block named `CLAUDE` to `wrangler.jsonc` with the
-organization, rule and workspace IDs. Until then the AI features show as unavailable.
+Claude is reached through Workload Identity Federation, so no API key is stored anywhere. The
+`CLAUDE` binding in `wrangler.jsonc` swaps the Worker's own short-lived Cloudflare token for an
+Anthropic one on each call, and `server/ai.ts` hands it to the SDK. On the Anthropic side
+(Console, Keys, Workload identity) three things trust it:
+
+- the issuer `cloudflare`: `https://oidc.cloudflare.com/accounts/<account id>/federated`, keys by OIDC discovery;
+- the rule `orchard-api`: subject exactly `worker:<orchard-api's Worker ID>`, condition
+  `claims.execution == "deployed"`, the Default workspace, scope `workspace:inference` only;
+- the service account `orchard-api`, which the rule signs in as.
+
+`wrangler deploy` prints the issuer and subject the rule must match. Previews and `wrangler dev`
+can't use the binding (their tokens carry another subject, and there is no local signer), so
+local development reads `ANTHROPIC_API_KEY` from `.dev.vars` instead.
 
 ```bash
 openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET   # once

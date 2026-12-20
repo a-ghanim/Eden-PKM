@@ -30,9 +30,9 @@ export function useClaudeBinding(next: ClaudeBinding | undefined) {
 
 /**
  * Built on first use. With the binding, the SDK's placeholder key is stripped and replaced by
- * the binding. Without it (local development: the binding has no local signer), the SDK finds
- * a credential itself, starting with ANTHROPIC_API_KEY. With none, the first request throws
- * and each AI step falls back.
+ * the binding. Without it (local development with a key in .dev.vars: the binding has no local
+ * signer), the SDK finds a credential itself, starting with ANTHROPIC_API_KEY. With none, the
+ * first request throws and each AI step falls back.
  */
 export function ai(): Anthropic {
   if (!client) {
