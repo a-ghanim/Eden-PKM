@@ -47,7 +47,7 @@ const STRINGS = {
   closePanel: "Close panel",
   answerFailed: "Couldn't get an answer.",
   answerBusy: "Answers are busy right now. Try again in a minute.",
-  answerLimit: "You've asked a lot this hour. Try again later.",
+  answerLimit: "You've reached the limit for now. Try again later.",
   answerRefused: "No answer to this one. Try asking another way.",
   answerCut: "The answer was cut short. Ask for a shorter one.",
   answerStopped: "The connection dropped.",

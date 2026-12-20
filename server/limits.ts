@@ -1,0 +1,86 @@
+import type { Request } from "express";
+import { and, count, eq, gt, inArray, lt } from "drizzle-orm";
+import { usageEvents } from "@shared/schema";
+import { db } from "./db";
+
+/**
+ * Limits for a public server. Counts live in the Durable Object's SQLite, so they hold across
+ * restarts. Every Claude call spends from two budgets: the reader's own, and one daily cap for
+ * the whole site, so strangers can't run up the bill. Each check and its count run in one
+ * synchronous step, so concurrent requests can't both slip under a limit.
+ */
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export type AiKind = "ask" | "chat" | "analyze" | "connect";
+type Kind = AiKind | "register" | "login_fail";
+
+const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
+  ask: { max: 30, windowMs: HOUR },
+  chat: { max: 30, windowMs: HOUR },
+  // One each per saved piece: its summary and tags, then its connections.
+  analyze: { max: 60, windowMs: DAY },
+  connect: { max: 60, windowMs: DAY },
+  // Per IP address.
+  register: { max: 5, windowMs: HOUR },
+  login_fail: { max: 10, windowMs: 15 * MINUTE },
+};
+
+const AI_KINDS: AiKind[] = ["ask", "chat", "analyze", "connect"];
+/** Claude calls the whole site may make in a day. */
+const AI_DAILY_CAP = 500;
+
+/** The visitor's address. Cloudflare sets cf-connecting-ip at its edge, over anything the client sent. */
+export function clientIp(req: Request): string {
+  const cf = req.headers["cf-connecting-ip"];
+  return (typeof cf === "string" && cf) || req.ip || "unknown";
+}
+
+function used(kind: Kind, subject: string): number {
+  const { windowMs } = LIMITS[kind];
+  const row = db
+    .select({ n: count() })
+    .from(usageEvents)
+    .where(and(eq(usageEvents.kind, kind), eq(usageEvents.subject, subject), gt(usageEvents.at, Date.now() - windowMs)))
+    .get();
+  return row?.n ?? 0;
+}
+
+function record(kind: Kind, subject: string) {
+  db.insert(usageEvents).values({ kind, subject, at: Date.now() }).run();
+}
+
+/** Count one action if the subject is under its limit. False means it is over. */
+export function take(kind: Kind, subject: string): boolean {
+  if (used(kind, subject) >= LIMITS[kind].max) return false;
+  record(kind, subject);
+  return true;
+}
+
+/** Whether the subject is already at its limit, without counting anything. */
+export function atLimit(kind: Kind, subject: string): boolean {
+  return used(kind, subject) >= LIMITS[kind].max;
+}
+
+/** Count one Claude call for this reader, if both their budget and the site's daily cap allow it. */
+export function spendAi(kind: AiKind, userId: string): boolean {
+  try {
+    const site = db
+      .select({ n: count() })
+      .from(usageEvents)
+      .where(and(inArray(usageEvents.kind, AI_KINDS), gt(usageEvents.at, Date.now() - DAY)))
+      .get();
+    if ((site?.n ?? 0) >= AI_DAILY_CAP) return false;
+    return take(kind, userId);
+  } catch (error) {
+    // No count, no call: a broken limit must not turn into an open one.
+    console.error("Usage limit check failed:", error);
+    return false;
+  }
+}
+
+/** Old counts are never read again; the daily alarm clears them. */
+export function deleteOldUsage() {
+  db.delete(usageEvents).where(lt(usageEvents.at, Date.now() - 2 * DAY)).run();
+}

@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `npm run dev`. Only the first line is required.
+
+# Signs session cookies. `openssl rand -hex 32` makes a good one.
+SESSION_SECRET=
+
+# A Claude API key, from https://platform.claude.com. Without it, everything but the AI works.
+ANTHROPIC_API_KEY=

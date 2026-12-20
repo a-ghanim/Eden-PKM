@@ -2,9 +2,10 @@ import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
 import type { Express, RequestHandler } from "express";
-import connectPg from "connect-pg-simple";
 import { authStorage, comparePasswords } from "./storage";
 import type { User } from "@shared/models/auth";
+import { atLimit, clientIp, take } from "../limits";
+import { DatabaseSessionStore } from "./sessionStore";
 
 declare global {
   namespace Express {
@@ -23,23 +24,18 @@ export async function setupAuth(app: Express) {
   app.set("trust proxy", 1);
 
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
-  const pgStore = connectPg(session);
-  const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
-    createTableIfMissing: true,
-    ttl: sessionTtl,
-    tableName: "sessions",
-  });
 
   app.use(
     session({
       secret: process.env.SESSION_SECRET!,
-      store: sessionStore,
+      store: new DatabaseSessionStore(sessionTtl),
       resave: false,
       saveUninitialized: false,
       cookie: {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        // Secure whenever the request came in over HTTPS (trust proxy reads x-forwarded-proto).
+        secure: "auto",
         maxAge: sessionTtl,
       },
     })
@@ -69,7 +65,10 @@ export async function setupAuth(app: Express) {
   passport.deserializeUser(async (id: string, done) => {
     try {
       const user = await authStorage.getUser(id);
-      done(null, user || undefined);
+      if (!user) return done(null, undefined);
+      // The password hash stays in the database: req.user is what /api/auth/user sends back.
+      const { password: _, ...safeUser } = user;
+      done(null, safeUser);
     } catch (err) {
       done(err);
     }
@@ -81,6 +80,12 @@ export async function setupAuth(app: Express) {
       const { email, password, firstName, lastName } = req.body;
       if (!email || !password) {
         return res.status(400).json({ message: "Email and password are required" });
+      }
+      if (typeof password !== "string" || password.length < 8) {
+        return res.status(400).json({ message: "Use at least 8 characters for the password" });
+      }
+      if (!take("register", clientIp(req))) {
+        return res.status(429).json({ message: "Too many new accounts from here. Try again in an hour." });
       }
 
       const existing = await authStorage.getUserByEmail(email);
@@ -101,9 +106,16 @@ export async function setupAuth(app: Express) {
 
   // Login
   app.post("/api/login", (req, res, next) => {
+    const ip = clientIp(req);
+    if (atLimit("login_fail", ip)) {
+      return res.status(429).json({ message: "Too many tries. Wait 15 minutes, then sign in again." });
+    }
     passport.authenticate("local", (err: Error | null, user: User | false, info: { message: string }) => {
       if (err) return next(err);
-      if (!user) return res.status(401).json({ message: info?.message || "Login failed" });
+      if (!user) {
+        take("login_fail", ip);
+        return res.status(401).json({ message: info?.message || "Login failed" });
+      }
       req.login(user, (err) => {
         if (err) return next(err);
         const { password: _, ...safeUser } = user;
