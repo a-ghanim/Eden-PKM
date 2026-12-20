@@ -1,15 +1,5 @@
 import { forwardRef, useState, type ReactNode, type RefObject } from "react";
-import {
-  ArrowLeft,
-  ExternalLink,
-  Headphones,
-  Highlighter,
-  MoreHorizontal,
-  Pause,
-  Play,
-  Sparkles,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +12,7 @@ import { TOP_BAR_CLASS } from "@/lib/layout";
 import type { SavedItem } from "@shared/schema";
 import type { SpeechStatus } from "./useSpeech";
 import { isQuiet, partLang, sourceName } from "./lib";
+import { AssistMenu } from "./assist/AssistMenu";
 
 export type PanelTab = "kept" | "connected" | "ask";
 
@@ -93,6 +84,8 @@ interface ReaderTopBarProps {
   onDelete: () => void;
   onAskArticle: () => void;
   onKeepParagraph: () => void;
+  /** The title shows in the bar once the page's own title has scrolled away; before that, the source. */
+  showTitle: boolean;
   /** The menu closed; call preventDefault to place focus somewhere other than the trigger. */
   onMenuCloseFocus: (e: Event) => void;
 }
@@ -100,182 +93,107 @@ interface ReaderTopBarProps {
 export const ReaderTopBar = forwardRef<HTMLElement, ReaderTopBarProps>(function ReaderTopBar(props, ref) {
   const {
     item, hasText, isPhone, isRead, progress, rtl, listenMinutes, speechStatus, noVoiceLabel, keptCount,
-    panelTab, keptRef, askRef, listenRef, onBack, onListen, onToggleKept, onToggleAsk, onOpenOriginal, onCopyLink,
+    panelTab, keptRef, askRef, listenRef, showTitle, onBack, onListen, onToggleKept, onToggleAsk, onOpenOriginal, onCopyLink,
     onMarkRead, onStartTop, onDelete, onAskArticle, onKeepParagraph, onMenuCloseFocus,
   } = props;
 
   const source = sourceName(item);
   const keptLabel = keptCount > 0 ? `${keptCount} kept` : STRINGS.kept;
   const keptAria = keptCount > 0 ? `${keptCount} kept in your Orchard` : "Kept in your Orchard";
-  const keptSelected = panelTab === "kept";
-  const askSelected = panelTab === "ask";
-  // Touch targets are 44 px on the phone.
   const touch = isPhone ? "min-h-11" : "";
-  const touchSquare = isPhone ? "h-11 w-11" : "";
-
-  // While the player is up on the phone it carries Pause; the bar keeps one control for it, not two.
-  const hideListen = isPhone && speechStatus !== "idle";
 
   let listenLabel: string;
-  let ListenIcon = Headphones;
-  if (noVoiceLabel) {
-    listenLabel = noVoiceLabel;
-  } else if (speechStatus === "speaking") {
-    listenLabel = STRINGS.pause;
-    ListenIcon = Pause;
-  } else if (speechStatus === "paused") {
-    listenLabel = STRINGS.resume;
-    ListenIcon = Play;
-  } else {
-    listenLabel = `${STRINGS.listen} · ${listenMinutes} min`;
-  }
+  if (noVoiceLabel) listenLabel = noVoiceLabel;
+  else if (speechStatus === "speaking") listenLabel = STRINGS.pause;
+  else if (speechStatus === "paused") listenLabel = STRINGS.resume;
+  else listenLabel = `${STRINGS.listen} · ${listenMinutes} min`;
   const listenAria = noVoiceLabel
     ? noVoiceLabel
     : speechStatus === "idle"
       ? `${STRINGS.listen}, ${listenMinutes} minutes`
       : listenLabel;
-  // On the phone the idle button is the headphones alone, so it says nothing that could be read as the reading time.
-  const listenIconOnly = isPhone && !noVoiceLabel;
 
   return (
-    <header ref={ref} className={TOP_BAR_CLASS}>
-      <div className="flex items-center gap-2 min-w-0 flex-1">
-        {isPhone ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onBack}
-            aria-label={STRINGS.back}
-            className={`shrink-0 ${touchSquare}`}
-            data-testid="button-reader-back"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onBack}
-            aria-label={STRINGS.back}
-            className="shrink-0"
-            data-testid="button-reader-back"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {STRINGS.library}
-          </Button>
-        )}
-        <div className="flex items-center gap-2 min-w-0 flex-1 text-sm text-muted-foreground" data-testid="text-reader-source">
-          {item.favicon && (
-            <img
-              src={item.favicon}
-              alt=""
-              className="w-4 h-4 rounded shrink-0 object-contain"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-          )}
-          <bdi lang={partLang(source)} className="truncate">
-            {source}
-          </bdi>
-        </div>
+    <header ref={ref} className={`${TOP_BAR_CLASS} reader-bar`}>
+      <button type="button" onClick={onBack} aria-label={STRINGS.back} className="back" data-testid="button-reader-back">
+        <ArrowLeft className="bar-icon" aria-hidden="true" />
+        {!isPhone && <span>{STRINGS.library}</span>}
+      </button>
+      <div className="bar-title" data-testid="text-reader-source">
+        <bdi lang={partLang(showTitle ? item.title : source)}>{showTitle ? item.title : source}</bdi>
       </div>
 
-      <div className={`flex items-center shrink-0 ${isPhone ? "gap-1" : "gap-2"}`}>
-        {hasText && !hideListen && (
-          <Button
+      <div className="bar-actions">
+        {hasText && !isPhone && (
+          <button
             ref={listenRef}
-            variant="ghost"
-            size={listenIconOnly ? "icon" : "sm"}
+            type="button"
+            className={`bar-btn${speechStatus !== "idle" ? " strong" : ""}${noVoiceLabel ? " is-off" : ""}`}
             onClick={noVoiceLabel ? undefined : onListen}
             aria-disabled={noVoiceLabel ? true : undefined}
             aria-label={listenAria}
-            className={`${listenIconOnly ? touchSquare : touch} ${
-              noVoiceLabel
-                ? "text-muted-foreground opacity-50 cursor-not-allowed"
-                : speechStatus !== "idle"
-                  ? "text-accent"
-                  : ""
-            }`}
             data-testid="button-listen"
           >
-            <ListenIcon className={listenIconOnly ? "w-4 h-4" : "w-4 h-4 mr-2"} />
-            {!listenIconOnly && listenLabel}
-          </Button>
-        )}
-
-        {hasText && (
-          <IconTip label={keptAria}>
-            <Button
-              ref={keptRef}
-              variant="ghost"
-              size="sm"
-              onClick={onToggleKept}
-              aria-label={keptAria}
-              aria-pressed={keptSelected}
-              className={`${touch} ${isPhone && keptCount === 0 ? "min-w-11" : ""} toggle-elevate ${keptSelected ? "toggle-elevated" : ""}`}
-              data-testid="button-kept-toggle"
-            >
-              <Highlighter className={isPhone && keptCount === 0 ? "w-4 h-4" : "w-4 h-4 mr-2"} />
-              {isPhone ? (keptCount > 0 ? keptCount : null) : keptLabel}
-            </Button>
-          </IconTip>
+            {listenLabel}
+          </button>
         )}
 
         {hasText && !isPhone && (
-          <Button
-            ref={askRef}
-            variant="ghost"
-            size="sm"
-            onClick={onToggleAsk}
-            aria-pressed={askSelected}
-            className={`toggle-elevate ${askSelected ? "toggle-elevated" : ""}`}
-            data-testid="button-ask-toggle"
+          <button
+            ref={keptRef}
+            type="button"
+            className={`bar-btn${panelTab === "kept" ? " strong" : ""}`}
+            onClick={onToggleKept}
+            aria-label={keptAria}
+            aria-pressed={panelTab === "kept"}
+            data-testid="button-kept-toggle"
           >
-            <Sparkles className="w-4 h-4 mr-2" />
-            {STRINGS.ask}
-          </Button>
+            {keptLabel}
+          </button>
         )}
 
-        {!isPhone && (
-          <IconTip label={STRINGS.openOriginal}>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onOpenOriginal}
-              aria-label={STRINGS.openOriginal}
-              data-testid="button-open-original"
-            >
-              <ExternalLink className="w-4 h-4" />
-            </Button>
-          </IconTip>
+        {hasText && !isPhone && (
+          <button
+            ref={askRef}
+            type="button"
+            className={`bar-btn${panelTab === "ask" ? " strong" : ""}`}
+            onClick={onToggleAsk}
+            aria-pressed={panelTab === "ask"}
+            data-testid="button-ask-toggle"
+          >
+            {STRINGS.ask}
+          </button>
         )}
+
+        {hasText && <AssistMenu />}
 
         <DropdownMenu>
           <IconTip label={STRINGS.more}>
             <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={STRINGS.more}
-                className={touchSquare}
-                data-testid="button-reader-more"
-              >
-                <MoreHorizontal className="w-4 h-4" />
-              </Button>
+              <button type="button" className="bar-btn" aria-label={STRINGS.more} data-testid="button-reader-more">
+                <MoreHorizontal className="bar-icon" aria-hidden="true" />
+              </button>
             </DropdownMenuTrigger>
           </IconTip>
           <DropdownMenuContent align="end" onCloseAutoFocus={onMenuCloseFocus}>
+            {isPhone && hasText && (
+              <DropdownMenuItem onSelect={onListen} className={touch} data-testid="menu-item-listen">
+                {listenLabel}
+              </DropdownMenuItem>
+            )}
+            {isPhone && hasText && (
+              <DropdownMenuItem onSelect={onToggleKept} className={touch} data-testid="menu-item-kept">
+                {keptLabel}
+              </DropdownMenuItem>
+            )}
             {isPhone && hasText && (
               <DropdownMenuItem onSelect={onAskArticle} className={touch} data-testid="menu-item-ask-article">
                 {STRINGS.askArticle}
               </DropdownMenuItem>
             )}
-            {isPhone && (
-              <DropdownMenuItem onSelect={onOpenOriginal} className={touch} data-testid="menu-item-open-original">
-                {STRINGS.openOriginal}
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem onSelect={onOpenOriginal} className={touch} data-testid="menu-item-open-original">
+              {STRINGS.openOriginal}
+            </DropdownMenuItem>
             {hasText && (
               <DropdownMenuItem onSelect={onKeepParagraph} className={touch} data-testid="menu-item-keep-paragraph">
                 {STRINGS.keepParagraph}
@@ -307,13 +225,10 @@ export const ReaderTopBar = forwardRef<HTMLElement, ReaderTopBarProps>(function 
       </div>
 
       {hasText && (
-        <div className="absolute inset-x-0 -bottom-px h-0.5 flex justify-start" aria-hidden="true" dir={rtl ? "rtl" : "ltr"}>
+        <div className="reader-progress" aria-hidden="true" dir={rtl ? "rtl" : "ltr"}>
           <div
-            className="h-full w-full bg-accent"
-            style={{
-              transform: `scaleX(${progress})`,
-              transformOrigin: rtl ? "right" : "left",
-            }}
+            className="reader-progress-fill"
+            style={{ transform: `scaleX(${progress})`, transformOrigin: rtl ? "right" : "left" }}
             data-testid="progress-reader"
           />
         </div>

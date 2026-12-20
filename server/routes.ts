@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { FALLBACK, MODEL, ai, textOf } from "./ai";
 import { registerAskRoutes } from "./ask";
+import { registerAssistRoutes } from "./assist";
 import { setupAuth, isAuthenticated, authStorage } from "./auth";
 import multer from "multer";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -395,6 +396,7 @@ Provide a helpful, conversational response. If referring to specific saved items
 export async function registerRoutes(app: Express): Promise<void> {
   await setupAuth(app);
   registerAskRoutes(app);
+  registerAssistRoutes(app);
 
   app.get("/api/auth/token", isAuthenticated, async (req: any, res: Response) => {
     try {

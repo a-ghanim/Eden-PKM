@@ -300,9 +300,17 @@ export function snapToWords(text: string, start: number, end: number): { start: 
   return { start, end };
 }
 
-/** Count of characters in the text nodes of `root` that come before (node, offset). */
-function offsetWithin(root: HTMLElement, node: Node, offset: number): number {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+/** Text Claude put inside a paragraph (a gloss under a line, a Plain words tag) is marked data-assist and is never the author's text. */
+function isAssistText(node: Node, root: HTMLElement): boolean {
+  const el = node.parentElement?.closest("[data-assist]");
+  return !!el && root.contains(el);
+}
+
+/** Count of characters in the author's text nodes of `root` that come before (node, offset). */
+export function offsetWithin(root: HTMLElement, node: Node, offset: number): number {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (isAssistText(n, root) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
   let total = 0;
   let current = walker.nextNode();
   while (current) {
@@ -315,9 +323,40 @@ function offsetWithin(root: HTMLElement, node: Node, offset: number): number {
     const range = document.createRange();
     range.selectNodeContents(root);
     range.setEnd(node, offset);
-    return range.toString().length;
+    const fragment = range.cloneContents();
+    fragment.querySelectorAll("[data-assist]").forEach((el) => el.remove());
+    return fragment.textContent?.length ?? 0;
   }
   return total;
+}
+
+/**
+ * Where in its block's text the line after the one holding `el` begins, or null when `el` is on the last line:
+ * a full gloss opens there, under the line, without breaking the paragraph into two.
+ */
+export function splitAfterLine(el: HTMLElement): number | null {
+  const block = el.closest<HTMLElement>("[data-block]");
+  if (!block) return null;
+  const lineBottom = el.getBoundingClientRect().bottom;
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (isAssistText(n, block) || el.contains(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const range = document.createRange();
+  let n = walker.nextNode();
+  while (n) {
+    if (el.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      const t = n.nodeValue ?? "";
+      for (let i = 0; i < t.length; i++) {
+        if (/\s/.test(t[i])) continue;
+        range.setStart(n, i);
+        range.setEnd(n, i + 1);
+        const r = range.getClientRects()[0];
+        if (r && r.top >= lineBottom - 2) return offsetWithin(block, n, i);
+      }
+    }
+    n = walker.nextNode();
+  }
+  return null;
 }
 
 export interface SelectionInfo {

@@ -27,12 +27,12 @@ export function ReaderHeader({ item, rtl, isPhone, minutes, firstParagraph }: Re
   if (minutes) parts.push({ text: minutes, lang: "en" });
   if (!isPhone) parts.push({ text: savedAgo(item.savedAt), lang: "en" });
 
-  const metaText = "text-sm text-muted-foreground";
+  const metaText = "meta";
   const showStandfirst = Boolean(item.excerpt) && !repeatsStart(item.excerpt ?? "", firstParagraph);
 
   return (
-    <header className="pt-8 md:pt-12 pb-6">
-      <p dir={rtl ? "rtl" : undefined} className={`${metaText} ${rtl ? "text-right" : ""}`} data-testid="text-reader-meta">
+    <header className="article-head">
+      <p dir={rtl ? "rtl" : undefined} className={`${metaText}${rtl ? " is-rtl" : ""}`} data-testid="text-reader-meta">
         {parts.map((part, i) => (
           <Fragment key={i}>
             {i > 0 && <span aria-hidden="true"> · </span>}
@@ -44,11 +44,7 @@ export function ReaderHeader({ item, rtl, isPhone, minutes, firstParagraph }: Re
       <h1
         dir="auto"
         lang={rtl ? "ar" : undefined}
-        className={
-          rtl
-            ? "font-reader mt-3 text-[36px] md:text-[46px] leading-[1.35] font-semibold text-balance [overflow-wrap:anywhere]"
-            : "font-serif mt-3 text-display-sm font-medium leading-tight text-balance [overflow-wrap:anywhere]"
-        }
+        className={rtl ? "head-title is-ar" : "head-title"}
         data-testid="text-reader-title"
       >
         {item.title}
@@ -58,7 +54,7 @@ export function ReaderHeader({ item, rtl, isPhone, minutes, firstParagraph }: Re
         <p
           dir="auto"
           lang={rtl ? "ar" : undefined}
-          className={`mt-4 text-muted-foreground line-clamp-3 [overflow-wrap:anywhere] ${rtl ? "font-reader text-lg leading-[1.8]" : "font-reader text-xl leading-snug"}`}
+          className={rtl ? "standfirst is-ar" : "standfirst"}
           data-testid="text-reader-standfirst"
         >
           {item.excerpt}
@@ -71,7 +67,7 @@ export function ReaderHeader({ item, rtl, isPhone, minutes, firstParagraph }: Re
           alt=""
           referrerPolicy="no-referrer"
           decoding="async"
-          className="mt-6 w-full h-[180px] md:h-[200px] object-cover rounded-xl bg-muted/30"
+          className="head-image"
           onError={() => setHeroFailed(true)}
           data-testid="image-reader-hero"
         />
