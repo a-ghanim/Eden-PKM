@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orchard assistive reader, still</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&family=Noto+Naskh+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="still.css">
+</head>
+<body>
+<main class="idx">
+<h1>The assistive reader</h1>
+<p class="sub">A still, not wired. Two inks: the author in black serif, Claude in blue sans, the app in grey.</p>
+<ol><li><a href="01-desktop-en-resumed.html"><span class="n">01</span><span class="c">Desktop, English, resumed: the author’s paragraph with the last-read mark, the recap at the break, three glosses, one margin note.</span></a></li><li><a href="02-desktop-en-fresh.html"><span class="n">02</span><span class="c">Desktop, English, first visit: the title, the legend, two margin notes, two glosses.</span></a></li><li><a href="03-desktop-en-unfold.html"><span class="n">03</span><span class="c">Desktop, English: ¶ 6 unfolded into plain words under itself, and the full gloss open on “sanguine”.</span></a></li><li><a href="04-desktop-ar-fresh.html"><span class="n">04</span><span class="c">Desktop, Arabic, right to left: the lane on the left, vowel marks in ink 2, “<bdi lang=ar>صرح</bdi>” open.</span></a></li><li><a href="05-desktop-assist-menu.html"><span class="n">05</span><span class="c">Desktop, English: the Assist menu open, with the legend at its top.</span></a></li><li><a href="06-phone-en-resumed.html"><span class="n">06</span><span class="c">Phone, English, resumed: the recap at the break, the note as a bottom sheet.</span></a></li><li><a href="07-phone-en-unfold.html"><span class="n">07</span><span class="c">Phone, English: ¶ 6 unfolded; the tag at the paragraph’s end now reads Fold.</span></a></li><li><a href="08-phone-ar-unfold.html"><span class="n">08</span><span class="c">Phone, Arabic: marks and a label in ¶ 4, ¶ 5 unfolded into plain Arabic.</span></a></li><li><a href="09-phone-en-resumed-dark.html"><span class="n">09</span><span class="c">Phone, English, resumed, dark.</span></a></li><li><a href="10-states.html"><span class="n">10</span><span class="c">States: Marked, Assist off, unavailable, failures, loading, toasts, collisions, Arabic marks.</span></a></li></ol>
+</main>
+<style>
+.idx{max-width:760px;margin:64px auto;padding-inline:24px}
+.idx h1{margin:0 0 6px;font:500 40px/1.1 var(--serif);letter-spacing:-0.01em}
+.idx .sub{margin:0 0 32px;color:var(--grey);font:400 14px/1.5 var(--sans)}
+.idx ol{list-style:none;margin:0;padding:0}
+.idx li{border-top:1px solid var(--rule)}
+.idx li:last-child{border-bottom:1px solid var(--rule)}
+.idx a{display:flex;gap:20px;padding:14px 0;text-decoration:none;align-items:baseline}
+.idx a:hover .c{text-decoration:underline;text-underline-offset:4px}
+.idx .n{flex:none;width:28px;color:var(--grey);font:400 13px/1.4 var(--sans);font-variant-numeric:tabular-nums}
+.idx .c{font:400 17px/1.4 var(--serif)}
+</style>
+<script src="still.js"></script>
+</body>
+</html>
