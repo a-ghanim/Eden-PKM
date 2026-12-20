@@ -1,7 +1,7 @@
 {
   "name": "eden-pkm",
   "version": "1.0.0",
-  "description": "AI-powered personal knowledge management — capture, connect, and resurface your saved content",
+  "description": "AI-powered personal knowledge management \u2014 capture, connect, and resurface your saved content",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -9,7 +9,7 @@
     "build": "vite build",
     "check": "tsc && tsc -p server",
     "db:generate": "drizzle-kit generate",
-    "deploy": "npm run build && WRANGLER_HIDE_BANNER=true wrangler deploy"
+    "deploy": "npm run build && WRANGLER_HIDE_BANNER=true wrangler deploy && WRANGLER_HIDE_BANNER=true wrangler pages deploy --cwd pages --branch main"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

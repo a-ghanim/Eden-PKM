@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import type { Express } from "express";
 import { createApp } from "./app";
 import { openDatabase } from "./db";
+import { useClaudeBinding } from "./ai";
 import { deleteOldUsage } from "./limits";
 import { deleteExpiredSessions } from "./auth/sessionStore";
 
@@ -18,6 +19,8 @@ const DAY = 24 * 60 * 60 * 1000;
 interface Env {
   SERVER: DurableObjectNamespace<Server>;
   FLOOD: RateLimit;
+  /** Claude through Workload Identity Federation (wrangler.jsonc, federated_credentials). */
+  CLAUDE?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
 }
 
 /**
@@ -27,6 +30,7 @@ interface Env {
 export class Server extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    useClaudeBinding(env.CLAUDE);
     ctx.blockConcurrencyWhile(async () => {
       await openDatabase(ctx.storage);
       app = await createApp();

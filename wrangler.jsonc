@@ -1,19 +1,14 @@
-// Orchard on Cloudflare: one Worker. It serves the reader's built files (dist/public) and sends /api to
-// one Durable Object that runs the Express app (server/worker.ts) next to its own SQLite.
+// Orchard's API: one Worker in front of one Durable Object that runs the Express app (server/worker.ts)
+// next to its own SQLite. The reader is its own Pages project (pages/), which forwards /api here.
 {
-  "name": "orchard",
+  "name": "orchard-api",
   "main": "server/worker.ts",
   "account_id": "4dc5a165a1b4a545c3c4dc78b682adbb",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true,
+  // Reachable only through the Pages project's service binding.
+  "workers_dev": false,
   "preview_urls": false,
-  "assets": {
-    "directory": "dist/public",
-    // Any address that isn't a file is the app's own route (/read/…), so it gets index.html.
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
   "durable_objects": { "bindings": [{ "name": "SERVER", "class_name": "Server" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Server"] }],
   // Requests per visitor per minute, before anything reaches the app.

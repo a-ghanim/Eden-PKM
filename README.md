@@ -2,14 +2,14 @@
 
 A reader and second brain: save what you read, read it clean, keep highlights, listen, and ask Claude about it.
 
-Live at https://orchard.abdou-ghanim.workers.dev
+Live at https://orchard-reader.pages.dev
 
 <!-- ![Orchard screenshot](screenshot.png) -->
 
 ## Tech Stack
 
 - **Frontend:** React 18, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion, D3.js
-- **Backend:** Express 5 inside a Cloudflare Durable Object (Workers runtime, `nodejs_compat`)
+- **Hosting:** the reader on Cloudflare Pages; the API is Express 5 inside a Cloudflare Durable Object (Workers runtime, `nodejs_compat`)
 - **Database:** the Durable Object's own SQLite, through Drizzle ORM
 - **AI:** Anthropic Claude API (summaries, tagging, connections, chat, Ask)
 - **Auth:** Passport.js with local strategy (email/password)
@@ -53,13 +53,23 @@ itself the next time the Durable Object starts.
 
 ## Deploying
 
-One Worker serves both halves: the built reader from `dist/public`, and `/api` from the Durable
-Object. It runs on the Workers free plan.
+Two parts, both on the Workers free plan, the same way 1-Lab runs:
+
+- **`orchard-reader`**, a Pages project (`pages/`): the built reader from `dist/public`. Its one
+  function forwards `/api/*` to the API through a service binding.
+- **`orchard-api`**, a Worker (`wrangler.jsonc`): rate limits each visitor, then hands the request
+  to the Durable Object, which runs Express next to its SQLite. It has no public address of its own.
+
+Claude is meant to be reached through Workload Identity Federation, so no API key is stored: the
+API passes a `CLAUDE` binding to the SDK when the Worker has one (`server/ai.ts`). To turn it on, create
+a service account, Cloudflare's issuer and a federation rule in Anthropic, as in Cloudflare's
+[Anthropic federated credentials](https://developers.cloudflare.com/workers/configuration/federated-credentials/anthropic/)
+guide. Then add a `federated_credentials` block named `CLAUDE` to `wrangler.jsonc` with the
+organization, rule and workspace IDs. Until then the AI features show as unavailable.
 
 ```bash
-npx wrangler secret put SESSION_SECRET      # once; `openssl rand -hex 32`
-npx wrangler secret put ANTHROPIC_API_KEY   # once, for the AI features
-npm run deploy
+openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET   # once
+npm run deploy                                                  # API, then the reader
 ```
 
 ## Environment Variables
@@ -67,14 +77,15 @@ npm run deploy
 | Variable | Description |
 |---|---|
 | `SESSION_SECRET` | Signs session cookies (generate with `openssl rand -hex 32`) |
-| `ANTHROPIC_API_KEY` | Anthropic API key for the AI features |
+| `ANTHROPIC_API_KEY` | Local development only: the WIF binding has no local signer |
 
-Locally they live in `.dev.vars`; in production they are Worker secrets.
+Locally they live in `.dev.vars`. In production `SESSION_SECRET` is a Worker secret and Claude uses the binding.
 
 ## Project Structure
 
 ```
 ├── client/              # React frontend (built to dist/public)
+├── pages/               # The Pages project: forwards /api to orchard-api
 ├── server/
 │   ├── worker.ts        # Worker entry: rate limit, then the Durable Object
 │   ├── app.ts           # The Express app

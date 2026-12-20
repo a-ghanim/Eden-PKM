@@ -14,14 +14,33 @@ export const FALLBACK = {
 
 let client: Anthropic | null = null;
 
+/** What a Cloudflare federated credential binding offers: fetch, signed in as this Worker. */
+type ClaudeBinding = { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
+let binding: ClaudeBinding | undefined;
+
 /**
- * Built on first use. The SDK finds the credential itself, in this order: ANTHROPIC_API_KEY,
- * ANTHROPIC_AUTH_TOKEN, workload identity federation (on a host that issues identity tokens),
- * then the `ant auth login` sign-in on a developer's machine. With none, the first request
- * throws a CredentialsError and each AI step falls back.
+ * On Cloudflare, Claude is reached through Workload Identity Federation: the Worker's CLAUDE
+ * binding swaps its own short-lived identity token for an Anthropic one on every call, so no
+ * API key is stored anywhere. Set once, when the Durable Object starts.
+ */
+export function useClaudeBinding(next: ClaudeBinding | undefined) {
+  binding = next;
+  client = null;
+}
+
+/**
+ * Built on first use. With the binding, the SDK's placeholder key is stripped and replaced by
+ * the binding. Without it (local development: the binding has no local signer), the SDK finds
+ * a credential itself, starting with ANTHROPIC_API_KEY. With none, the first request throws
+ * and each AI step falls back.
  */
 export function ai(): Anthropic {
-  client ??= new Anthropic();
+  if (!client) {
+    const viaBinding = binding;
+    client = viaBinding
+      ? new Anthropic({ apiKey: "binding", fetch: (url, init) => viaBinding.fetch(url, init) })
+      : new Anthropic();
+  }
   return client;
 }
 
