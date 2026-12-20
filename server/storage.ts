@@ -1,7 +1,7 @@
 import type { SavedItem, Collection, Concept, InsertSavedItem, InsertCollection, UpdateSavedItem, Block } from "@shared/schema";
 import { savedItems } from "@shared/schema";
 import { randomUUID } from "crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "./db";
 import { blocksFromText } from "./extract";
 import { stripUnstorable } from "./clean";
@@ -150,49 +150,52 @@ export class MemStorage implements IStorage {
   }
 }
 
-/** Saved items live in Postgres; collections and concepts stay in memory as before. */
+/**
+ * Saved items live in the Durable Object's SQLite; collections and concepts stay in memory as before.
+ * The object runs one request's synchronous code at a time, so a read followed by a write with no
+ * await between them cannot interleave with another request.
+ */
 export class DbStorage extends MemStorage {
   private rowToItem(row: { data: unknown }): SavedItem {
     return row.data as SavedItem;
   }
 
   async getItemsByUser(userId: string): Promise<SavedItem[]> {
-    const rows = await db.select().from(savedItems).where(eq(savedItems.userId, userId)).orderBy(desc(savedItems.savedAt));
+    const rows = db.select().from(savedItems).where(eq(savedItems.userId, userId)).orderBy(desc(savedItems.savedAt)).all();
     return rows.map((r) => this.rowToItem(r));
   }
 
   async getItem(id: string, userId: string): Promise<SavedItem | undefined> {
-    const [row] = await db.select().from(savedItems).where(and(eq(savedItems.id, id), eq(savedItems.userId, userId)));
+    const row = db.select().from(savedItems).where(and(eq(savedItems.id, id), eq(savedItems.userId, userId))).get();
     return row ? this.rowToItem(row) : undefined;
   }
 
   async createItem(userId: string, insertData: InsertSavedItem, enrichedData: EnrichedData): Promise<SavedItem> {
     const item = newSavedItem(userId, insertData, enrichedData);
-    await db.insert(savedItems).values({ id: item.id, userId, savedAt: item.savedAt, data: item });
+    db.insert(savedItems).values({ id: item.id, userId, savedAt: item.savedAt, data: item }).run();
     return item;
   }
 
   /**
-   * One atomic UPDATE: the patch is merged into the stored jsonb by the database (`data || patch`), so two
-   * requests that change different fields cannot overwrite each other. The merge is shallow: a field the
-   * patch names (a whole `highlights` array, say) replaces that field.
+   * The patch is merged into the stored item in one synchronous step, so two requests that change
+   * different fields cannot overwrite each other. The merge is shallow: a field the patch names
+   * (a whole `highlights` array, say) replaces that field.
    */
   async updateItem(id: string, userId: string, updates: UpdateSavedItem): Promise<SavedItem | undefined> {
-    const patch = { ...safeUpdates(updates), lastAccessed: Date.now() };
-    const set: { data: ReturnType<typeof sql>; savedAt?: number } = {
-      data: sql`${savedItems.data} || ${JSON.stringify(patch)}::jsonb`,
-    };
-    if (typeof patch.savedAt === "number") set.savedAt = patch.savedAt;
-    const [row] = await db
-      .update(savedItems)
-      .set(set)
-      .where(and(eq(savedItems.id, id), eq(savedItems.userId, userId)))
-      .returning();
-    return row ? this.rowToItem(row) : undefined;
+    const where = and(eq(savedItems.id, id), eq(savedItems.userId, userId));
+    const row = db.select().from(savedItems).where(where).get();
+    if (!row) return undefined;
+    const item: SavedItem = { ...this.rowToItem(row), ...safeUpdates(updates), lastAccessed: Date.now() };
+    db.update(savedItems).set({ data: item, savedAt: item.savedAt }).where(where).run();
+    return item;
   }
 
   async deleteItem(id: string, userId: string): Promise<boolean> {
-    const deleted = await db.delete(savedItems).where(and(eq(savedItems.id, id), eq(savedItems.userId, userId))).returning({ id: savedItems.id });
+    const deleted = db
+      .delete(savedItems)
+      .where(and(eq(savedItems.id, id), eq(savedItems.userId, userId)))
+      .returning({ id: savedItems.id })
+      .all();
     return deleted.length > 0;
   }
 

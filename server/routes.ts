@@ -1,19 +1,17 @@
 import type { Express, Request, Response } from "express";
-import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { FALLBACK, MODEL, ai, textOf } from "./ai";
 import { registerAskRoutes } from "./ask";
 import { setupAuth, isAuthenticated, authStorage } from "./auth";
 import multer from "multer";
+import { extractText, getDocumentProxy } from "unpdf";
 import pLimit from "p-limit";
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
-const pdfParse = require("pdf-parse");
 import { insertSavedItemSchema, updateSavedItemSchema, chatRequestSchema, toSummary, type InsertSavedItem, type SavedItem } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import { extractArticle, blocksToText, findMetaImage } from "./extract";
 import { stripUnstorable } from "./clean";
 import { BlockedUrlError, safeFetch } from "./safeFetch";
+import { spendAi } from "./limits";
 import type { Block } from "@shared/schema";
 
 const upload = multer({
@@ -72,9 +70,10 @@ async function readFileContent(buffer: Buffer, filename: string, mimetype: strin
   if (mimetype === "application/pdf" || ext === "pdf") {
     try {
       console.log(`[PDF] Parsing PDF: ${filename}, size: ${buffer.length} bytes`);
-      const data = await pdfParse(buffer);
+      const pdf = await getDocumentProxy(new Uint8Array(buffer));
+      const { text } = await extractText(pdf, { mergePages: true });
       const title = filename.replace(/\.pdf$/i, "");
-      const textContent = data.text?.trim() || "";
+      const textContent = text.trim();
       console.log(`[PDF] Extracted ${textContent.length} characters from ${filename}`);
       
       if (textContent.length === 0) {
@@ -149,7 +148,7 @@ const MAX_PAGE_BYTES = 3 * 1024 * 1024;
 
 /** Read a response body as UTF-8 text, stopping once `limit` bytes are in. */
 async function readCapped(
-  response: Pick<import("undici").Response, "body" | "text">,
+  response: Pick<globalThis.Response, "body" | "text">,
   limit: number,
 ): Promise<string> {
   if (!response.body) return (await response.text()).slice(0, limit);
@@ -268,11 +267,14 @@ async function extractContentFromUrl(url: string): Promise<{ title: string; cont
   }
 }
 
-async function analyzeContentWithAI(content: string, title: string): Promise<{
+async function analyzeContentWithAI(userId: string, content: string, title: string): Promise<{
   summary: string;
   tags: string[];
   concepts: string[];
 }> {
+  if (!spendAi("analyze", userId)) {
+    return { summary: "Saved. Summaries are paused for now.", tags: ["Uncategorized"], concepts: [] };
+  }
   try {
     const message = await ai().beta.messages.create({
       model: MODEL,
@@ -311,9 +313,10 @@ JSON only: {"summary":"2 sentences max","tags":["3-5 topic tags"],"concepts":["3
   }
 }
 
-async function findConnectionsWithAI(newItem: { title: string; summary: string; tags: string[]; concepts: string[] }, existingItems: { id: string; title: string; summary: string; tags: string[]; concepts: string[] }[]): Promise<{ connections: string[]; reasons: Record<string, string> }> {
+async function findConnectionsWithAI(userId: string, newItem: { title: string; summary: string; tags: string[]; concepts: string[] }, existingItems: { id: string; title: string; summary: string; tags: string[]; concepts: string[] }[]): Promise<{ connections: string[]; reasons: Record<string, string> }> {
   if (existingItems.length === 0) return { connections: [], reasons: {} };
-  
+  if (!spendAi("connect", userId)) return { connections: [], reasons: {} };
+
   try {
     const itemList = existingItems.slice(0, 10).map((item) => 
       `${item.id}|${item.title}|${item.tags.slice(0, 3).join(",")}`
@@ -353,7 +356,10 @@ JSON: {"connections":{"id":"why connected"}} max 3`,
   }
 }
 
-async function chatWithAI(message: string, items: { id: string; title: string; summary: string; tags: string[]; concepts: string[]; url: string }[]): Promise<string> {
+async function chatWithAI(userId: string, message: string, items: { id: string; title: string; summary: string; tags: string[]; concepts: string[]; url: string }[]): Promise<string> {
+  if (!spendAi("chat", userId)) {
+    return "You've reached the limit for now. Try again later.";
+  }
   try {
     const itemContext = items.slice(0, 20).map((item) => 
       `- "${item.title}" (${item.tags.join(", ")}): ${item.summary}`
@@ -386,10 +392,7 @@ Provide a helpful, conversational response. If referring to specific saved items
   }
 }
 
-export async function registerRoutes(
-  httpServer: Server,
-  app: Express
-): Promise<Server> {
+export async function registerRoutes(app: Express): Promise<void> {
   await setupAuth(app);
   registerAskRoutes(app);
 
@@ -479,7 +482,7 @@ export async function registerRoutes(
         }
 
         const extracted = await extractContentFromUrl(url);
-        const analysis = await analyzeContentWithAI(extracted.content, title || extracted.title);
+        const analysis = await analyzeContentWithAI(userId, extracted.content, title || extracted.title);
 
         const enrichedData = {
           title: title || extracted.title,
@@ -502,7 +505,7 @@ export async function registerRoutes(
 
         storage.getItemsByUser(userId).then(async (existingItems) => {
           if (existingItems.length > 1) {
-            const connectionResult = await findConnectionsWithAI(
+            const connectionResult = await findConnectionsWithAI(userId, 
               { title: newItem.title, summary: newItem.summary, tags: newItem.tags, concepts: newItem.concepts },
               existingItems.filter(i => i.id !== newItem.id).slice(0, 10).map((item) => ({
                 id: item.id,
@@ -549,10 +552,10 @@ export async function registerRoutes(
       
       const extracted = await extractContentFromUrl(insertData.url);
       
-      const analysis = await analyzeContentWithAI(extracted.content, extracted.title);
+      const analysis = await analyzeContentWithAI(userId, extracted.content, extracted.title);
       
       const existingItems = await storage.getItemsByUser(userId);
-      const connectionResult = await findConnectionsWithAI(
+      const connectionResult = await findConnectionsWithAI(userId, 
         { title: extracted.title, summary: analysis.summary, tags: analysis.tags, concepts: analysis.concepts },
         existingItems.map((item) => ({
           id: item.id,
@@ -661,7 +664,8 @@ export async function registerRoutes(
       }
 
       const { message, items } = parseResult.data;
-      const response = await chatWithAI(message, items || []);
+      const userId = (req as any).user.id as string;
+      const response = await chatWithAI(userId, message, items || []);
       res.json({ response });
     } catch (error) {
       console.error("Chat error:", error);
@@ -717,7 +721,7 @@ export async function registerRoutes(
       const processUrl = async (url: string, index: number) => {
         try {
           const extracted = await extractContentFromUrl(url);
-          const analysis = await analyzeContentWithAI(extracted.content, extracted.title);
+          const analysis = await analyzeContentWithAI(userId, extracted.content, extracted.title);
 
           const parseResult = insertSavedItemSchema.safeParse({ url });
           if (!parseResult.success) {
@@ -753,7 +757,7 @@ export async function registerRoutes(
 
           const existingItems = await storage.getItemsByUser(userId);
           if (existingItems.length > 1) {
-            const connectionResult = await findConnectionsWithAI(
+            const connectionResult = await findConnectionsWithAI(userId, 
               { title: newItem.title, summary: newItem.summary, tags: newItem.tags, concepts: newItem.concepts },
               existingItems.filter(i => i.id !== newItem.id).map((item) => ({
                 id: item.id,
@@ -819,7 +823,7 @@ export async function registerRoutes(
       const processUrl = async (url: string) => {
         try {
           const extracted = await extractContentFromUrl(url);
-          const analysis = await analyzeContentWithAI(extracted.content, extracted.title);
+          const analysis = await analyzeContentWithAI(userId, extracted.content, extracted.title);
 
           const parseResult = insertSavedItemSchema.safeParse({ url });
           if (!parseResult.success) {
@@ -847,7 +851,7 @@ export async function registerRoutes(
 
           const existingItems = await storage.getItemsByUser(userId);
           if (existingItems.length > 1) {
-            const connectionResult = await findConnectionsWithAI(
+            const connectionResult = await findConnectionsWithAI(userId, 
               { title: newItem.title, summary: newItem.summary, tags: newItem.tags, concepts: newItem.concepts },
               existingItems.filter(i => i.id !== newItem.id).map((item) => ({
                 id: item.id,
@@ -946,7 +950,7 @@ export async function registerRoutes(
           const processBookmark = async (bookmark: { url: string; title: string }, index: number) => {
             try {
               const urlExtracted = await extractContentFromUrl(bookmark.url);
-              const analysis = await analyzeContentWithAI(urlExtracted.content, bookmark.title || urlExtracted.title);
+              const analysis = await analyzeContentWithAI(userId, urlExtracted.content, bookmark.title || urlExtracted.title);
 
               const parseResult = insertSavedItemSchema.safeParse({ url: bookmark.url });
               if (!parseResult.success) {
@@ -982,7 +986,7 @@ export async function registerRoutes(
 
               const existingItems = await storage.getItemsByUser(userId);
               if (existingItems.length > 1) {
-                const connectionResult = await findConnectionsWithAI(
+                const connectionResult = await findConnectionsWithAI(userId, 
                   { title: newItem.title, summary: newItem.summary, tags: newItem.tags, concepts: newItem.concepts },
                   existingItems.filter(i => i.id !== newItem.id).slice(0, 10).map((item) => ({
                     id: item.id,
@@ -1020,7 +1024,7 @@ export async function registerRoutes(
           
           try {
             console.log(`[Upload] Analyzing content with AI for ${file.originalname}...`);
-            const analysis = await analyzeContentWithAI(extracted.content, extracted.title);
+            const analysis = await analyzeContentWithAI(userId, extracted.content, extracted.title);
             console.log(`[Upload] AI analysis complete for ${file.originalname}: tags=${analysis.tags.join(',')}`);
             
             const fileUrl = `file://${encodeURIComponent(file.originalname)}`;
@@ -1092,7 +1096,7 @@ export async function registerRoutes(
             const processBookmark = async (bookmark: { url: string; title: string }) => {
               try {
                 const urlExtracted = await extractContentFromUrl(bookmark.url);
-                const analysis = await analyzeContentWithAI(urlExtracted.content, bookmark.title || urlExtracted.title);
+                const analysis = await analyzeContentWithAI(userId, urlExtracted.content, bookmark.title || urlExtracted.title);
 
                 const parseResult = insertSavedItemSchema.safeParse({ url: bookmark.url });
                 if (!parseResult.success) {
@@ -1137,9 +1141,9 @@ export async function registerRoutes(
             });
           } else {
             const existingItems = await storage.getItemsByUser(userId);
-            const analysis = await analyzeContentWithAI(extracted.content, extracted.title);
+            const analysis = await analyzeContentWithAI(userId, extracted.content, extracted.title);
             
-            const connectionResult = await findConnectionsWithAI(
+            const connectionResult = await findConnectionsWithAI(userId, 
               { title: extracted.title, summary: analysis.summary, tags: analysis.tags, concepts: analysis.concepts },
               existingItems.map((item) => ({
                 id: item.id,
@@ -1213,5 +1217,4 @@ export async function registerRoutes(
     }
   });
 
-  return httpServer;
 }

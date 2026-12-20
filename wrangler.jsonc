@@ -1,0 +1,26 @@
+// Orchard on Cloudflare: one Worker. It serves the reader's built files (dist/public) and sends /api to
+// one Durable Object that runs the Express app (server/worker.ts) next to its own SQLite.
+{
+  "name": "orchard",
+  "main": "server/worker.ts",
+  "account_id": "4dc5a165a1b4a545c3c4dc78b682adbb",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist/public",
+    // Any address that isn't a file is the app's own route (/read/…), so it gets index.html.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "SERVER", "class_name": "Server" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Server"] }],
+  // Requests per visitor per minute, before anything reaches the app.
+  "ratelimits": [{ "name": "FLOOD", "namespace_id": "1201", "simple": { "limit": 300, "period": 60 } }],
+  // drizzle/migrations.js imports the SQL files as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
+  "observability": { "enabled": true },
+  "send_metrics": false
+  // Secrets, set with `wrangler secret put`: ANTHROPIC_API_KEY, SESSION_SECRET.
+}

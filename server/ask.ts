@@ -10,6 +10,7 @@ import type { Express, Response } from "express";
 import { z } from "zod";
 import { fromZodError } from "zod-validation-error";
 import type { SavedItem } from "@shared/schema";
+import { spendAi } from "./limits";
 import { FALLBACK, MODEL, ai, aiConnected, markDisconnected } from "./ai";
 import { isAuthenticated } from "./auth";
 import { blocksToText } from "./extract";
@@ -41,7 +42,6 @@ type AskEvent =
 
 /** Past this, an article is sent up to here, and Claude is told the rest is missing. */
 const MAX_ARTICLE_CHARS = 400_000;
-const ASKS_PER_HOUR = 30;
 
 const SYSTEM = `You are the reading companion in Orchard, a reading app. The reader has an article open and asks you about it, sometimes about one passage they selected.
 
@@ -54,21 +54,6 @@ const SYSTEM = `You are the reading companion in Orchard, a reading app. The rea
 - The other saves are a selection, not the whole library: don't claim something appears nowhere else in it.
 - Use curly quotation marks (“ ”); in Arabic, use « ».
 - Don't restate the question, and don't close by offering more help.`;
-
-const recentAsks = new Map<string, number[]>();
-
-/** A simple per-reader limit, so a public server can't be drained by one account. */
-function overLimit(userId: string): boolean {
-  const hourAgo = Date.now() - 60 * 60_000;
-  const times = (recentAsks.get(userId) ?? []).filter((t) => t > hourAgo);
-  if (times.length >= ASKS_PER_HOUR) {
-    recentAsks.set(userId, times);
-    return true;
-  }
-  times.push(Date.now());
-  recentAsks.set(userId, times);
-  return false;
-}
 
 function articleText(item: SavedItem): { text: string; cut: boolean } {
   const full = item.blocks?.length ? blocksToText(item.blocks) : item.content;
@@ -166,7 +151,7 @@ export function registerAskRoutes(app: Express): void {
     const item = await storage.getItem(req.params.id, userId);
     if (!item) return res.status(404).json({ error: "Item not found" });
     if (!(await aiConnected())) return res.status(503).json({ error: "no_ai" });
-    if (overLimit(userId)) return res.status(429).json({ error: "limit" });
+    if (!spendAi("ask", userId)) return res.status(429).json({ error: "limit" });
 
     const { question, passage, history = [] } = parsed.data;
     // The saves sharing the most tags with this one first, then the newest.

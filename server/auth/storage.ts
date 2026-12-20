@@ -29,18 +29,16 @@ export interface IAuthStorage {
 
 class AuthStorage implements IAuthStorage {
   async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
+    return db.select().from(users).where(eq(users.id, id)).get();
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    return user;
+    return db.select().from(users).where(eq(users.email, email)).get();
   }
 
   async createUser(data: { email: string; password: string; firstName?: string; lastName?: string }): Promise<User> {
     const hashedPassword = await hashPassword(data.password);
-    const [user] = await db
+    return db
       .insert(users)
       .values({
         email: data.email,
@@ -48,13 +46,12 @@ class AuthStorage implements IAuthStorage {
         firstName: data.firstName,
         lastName: data.lastName,
       })
-      .returning();
-    return user;
+      .returning()
+      .get();
   }
 
   async getUserByApiToken(token: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.apiToken, token));
-    return user;
+    return db.select().from(users).where(eq(users.apiToken, token)).get();
   }
 
   async getOrCreateApiToken(userId: string): Promise<string> {
@@ -66,7 +63,7 @@ class AuthStorage implements IAuthStorage {
       return user.apiToken;
     }
     const newToken = `eden_${randomUUID().replace(/-/g, "")}`;
-    await db.update(users).set({ apiToken: newToken }).where(eq(users.id, userId));
+    db.update(users).set({ apiToken: newToken }).where(eq(users.id, userId)).run();
     return newToken;
   }
 }

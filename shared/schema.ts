@@ -154,3 +154,4 @@ export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
 export * from "./models/auth";
 export * from "./models/items";
+export * from "./models/usage";

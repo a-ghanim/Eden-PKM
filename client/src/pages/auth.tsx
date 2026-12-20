@@ -114,7 +114,7 @@ export default function AuthPage({ onBack }: AuthPageProps) {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
                   required
-                  minLength={6}
+                  minLength={isLogin ? undefined : 8}
                 />
               </div>
 

@@ -1,4 +1,4 @@
-import { JSDOM, VirtualConsole } from "jsdom";
+import { parseHTML } from "linkedom";
 import { Readability } from "@mozilla/readability";
 import type { Block } from "@shared/schema";
 
@@ -11,6 +11,24 @@ export interface ExtractedArticle {
   /** The page's own one-line description, used when no AI summary exists. */
   excerpt?: string;
   blocks: Block[];
+}
+
+/**
+ * The few DOM features this file reads. The server runs on the Workers runtime, which has no
+ * browser DOM, so linkedom builds the tree and these types describe it.
+ */
+interface Element {
+  tagName: string;
+  textContent: string | null;
+  children: ArrayLike<Element>;
+  getAttribute(name: string): string | null;
+  querySelector(selector: string): Element | null;
+  querySelectorAll(selector: string): ArrayLike<Element>;
+}
+interface Document {
+  body: Element;
+  documentElement: Element | null;
+  querySelector(selector: string): Element | null;
 }
 
 const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -110,8 +128,12 @@ function toBlocks(root: Element, base: string): Block[] {
 }
 
 function parse(html: string, url: string): Document {
-  // Scripts never run and the page's own CSS errors are not logged.
-  return new JSDOM(html, { url, virtualConsole: new VirtualConsole() }).window.document;
+  // A DOM without a browser: scripts never run, styles are never computed.
+  const { document } = parseHTML(html);
+  // Readability resolves the page's relative links against these.
+  Object.defineProperty(document, "baseURI", { value: url });
+  Object.defineProperty(document, "documentURI", { value: url });
+  return document as unknown as Document;
 }
 
 export function extractArticle(html: string, url: string): ExtractedArticle | null {
@@ -131,7 +153,8 @@ function extract(html: string, url: string): ExtractedArticle | null {
     undefined;
   const lang = document.documentElement?.getAttribute("lang") || undefined;
 
-  const parsed = new Readability(document, { charThreshold: 200 }).parse();
+  // Readability's types name the browser's Document; linkedom's tree is what it reads at run time.
+  const parsed = new Readability(document as never, { charThreshold: 200 }).parse();
   if (!parsed || !parsed.content) return null;
 
   const articleDoc = parse(`<!doctype html><html><body>${parsed.content}</body></html>`, url);

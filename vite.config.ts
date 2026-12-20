@@ -16,6 +16,8 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    // The API runs on the Workers runtime under `wrangler dev` (npm run dev).
+    proxy: { "/api": "http://localhost:8797" },
     fs: {
       strict: true,
       deny: ["**/.*"],

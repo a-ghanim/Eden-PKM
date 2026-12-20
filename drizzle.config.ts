@@ -1,14 +1,9 @@
 import { defineConfig } from "drizzle-kit";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is required. Copy .env.example to .env and configure it.");
-}
-
+// The database is the Durable Object's own SQLite (server/worker.ts); migrations run when it starts.
 export default defineConfig({
-  out: "./migrations",
-  schema: ["./shared/schema.ts", "./shared/models/auth.ts", "./shared/models/items.ts"],
-  dialect: "postgresql",
-  dbCredentials: {
-    url: process.env.DATABASE_URL,
-  },
+  out: "./drizzle",
+  schema: ["./shared/models/auth.ts", "./shared/models/items.ts", "./shared/models/usage.ts"],
+  dialect: "sqlite",
+  driver: "durable-sqlite",
 });
