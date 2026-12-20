@@ -10,7 +10,36 @@ function words(text: string): string[] {
   return (text.match(/[\p{L}\p{M}]{4,}/gu) ?? []).filter((w, i, all) => all.indexOf(w) === i);
 }
 
+/** ?glossFail=1: the first gloss comes back empty once (a retry fixes it); =2: it keeps failing. ?plainFail=1: Plain words fails once; =2 keeps failing. */
+const flag = (name: string) => new URLSearchParams(window.location.search).get(name);
+let assistCalls = 0;
+let plainCalls = 0;
+export function fixturePlainFails(): boolean {
+  plainCalls++;
+  const f = flag("plainFail");
+  return f === "2" || (f === "1" && plainCalls === 1);
+}
+
 export function fixtureAssists(blocks: Block[], ar: boolean): Assists {
+  const out = fixtureAssistsWhole(blocks, ar);
+  assistCalls++;
+  // ?crowd=1: three glossed words side by side in the first paragraph that has them, to see two labels collide.
+  if (flag("crowd") === "1") {
+    const at = blocks.findIndex((b) => /ancient Roman philosopher/.test(b.text));
+    if (at >= 0) {
+      out.glosses = out.glosses.filter((g) => g.block !== at);
+      for (const [word, label] of [["ancient", "from long ago"], ["Roman", "of old Rome"], ["philosopher", "a thinker"]]) {
+        out.glosses.push({ block: at, word, label, meaning: `${word}: a stand-in. (${MARK})`, other: "كلمة" });
+      }
+      out.glosses.sort((x, y) => x.block - y.block);
+    }
+  }
+  const f = flag("glossFail");
+  if (out.glosses[0] && (f === "2" || (f === "1" && assistCalls === 1))) out.glosses[0] = { ...out.glosses[0], meaning: "" };
+  return out;
+}
+
+function fixtureAssistsWhole(blocks: Block[], ar: boolean): Assists {
   const seen = new Set<string>();
   const out: Assists = { lang: ar ? "ar" : "en", glosses: [], notes: [], dense: [], marks: [] };
   const paragraphs = blocks.map((b, i) => (isParagraphBlock(b) ? i : -1)).filter((i) => i >= 0);

@@ -15,6 +15,13 @@
       "when": 1797763781584,
       "tag": "0001_short_ezekiel",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797765237860,
+      "tag": "0002_public_gambit",
+      "breakpoints": true
     }
   ]
 }

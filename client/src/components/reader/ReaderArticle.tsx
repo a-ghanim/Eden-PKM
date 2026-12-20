@@ -4,7 +4,7 @@ import { firstWords, segmentsForBlock, type BlockRange } from "./lib";
 import { useAssist } from "./assist/AssistProvider";
 import type { Ann } from "./assist/annotate";
 import { plainKey } from "./assist/annotate";
-import { GlossFull, GlossWord, MarginLane, NoteBody, NoteDot, PlainTag, RecapBlock, Unfold, domId, type LaneItem } from "./assist/parts";
+import { GlossFull, GlossWord, LaneSlot, MarginLane, NoteBody, NoteDot, PlainTag, RecapBlock, Unfold, domId, useGlossLabelLayout, type LaneItem } from "./assist/parts";
 
 interface ReaderArticleProps {
   blocks: Block[];
@@ -35,6 +35,29 @@ export const ReaderArticle = forwardRef<HTMLElement, ReaderArticleProps>(functio
   );
   const open = a?.openGloss ?? null;
   const trace = a?.trace ?? null;
+  useGlossLabelLayout(inner as React.RefObject<HTMLElement>);
+
+  // The margin lane's items (notes, Plain words tags) sit in the article right after their paragraph, so keyboard order follows the text.
+  // CSS places them beside the column; MarginLane measures where.
+  const laneItems: LaneItem[] = [];
+  if (a?.lane) {
+    a.annotations.forEach((list) => {
+      for (const n of list) {
+        if (n.kind !== "note") continue;
+        laneItems.push({
+          id: n.key,
+          block: n.note.block,
+          anchor: `#d-${domId(n.key)}`,
+          kind: "dot",
+          node: <NoteBody note={n.note} k={n.key} />,
+        });
+      }
+    });
+    a.denseBlocks.forEach((block) => {
+      laneItems.push({ id: plainKey(block), block, anchor: `[data-block="${block}"]`, kind: "para", node: <PlainTag block={block} /> });
+    });
+  }
+  const laneAfter = (index: number) => laneItems.filter((it) => it.block === index).map((it) => <LaneSlot key={`lane-${it.id}`} item={it} />);
 
   // One piece of a block's text, cut again where the asked passage starts or ends, and where Claude's marks do.
   const pieces = (block: Block, index: number, start: number, end: number, anns: Ann[], split: number | null): ReactNode[] => {
@@ -180,6 +203,7 @@ export const ReaderArticle = forwardRef<HTMLElement, ReaderArticleProps>(functio
             data-testid={`text-block-${idx}`}
           >
             {renderText(blocks[idx], idx)}
+            {laneAfter(idx)}
             {a?.denseBlocks.has(idx) && <Unfold block={idx} ar={rtl} />}
           </li>,
         );
@@ -204,6 +228,7 @@ export const ReaderArticle = forwardRef<HTMLElement, ReaderArticleProps>(functio
         >
           {renderText(block, idx)}
         </h2>,
+        ...laneAfter(idx),
       );
     } else if (block.type === "h3") {
       const Heading = hasH2 ? "h3" : "h2";
@@ -216,6 +241,7 @@ export const ReaderArticle = forwardRef<HTMLElement, ReaderArticleProps>(functio
         >
           {renderText(block, idx)}
         </Heading>,
+        ...laneAfter(idx),
       );
     } else if (block.type === "quote") {
       nodes.push(
@@ -227,6 +253,7 @@ export const ReaderArticle = forwardRef<HTMLElement, ReaderArticleProps>(functio
         >
           {renderText(block, idx)}
         </blockquote>,
+        ...laneAfter(idx),
       );
       if (a?.denseBlocks.has(idx)) nodes.push(<Unfold key={`u-${idx}`} block={idx} ar={rtl} />);
     } else if (block.type === "pre") {
@@ -274,29 +301,11 @@ export const ReaderArticle = forwardRef<HTMLElement, ReaderArticleProps>(functio
         >
           {renderText(block, idx)}
         </p>,
+        ...laneAfter(idx),
       );
       if (a?.denseBlocks.has(idx)) nodes.push(<Unfold key={`u-${idx}`} block={idx} ar={rtl} />);
     }
     i++;
-  }
-
-  // The margin lane (wide windows): notes level with their names, Plain words tags level with their paragraphs.
-  const laneItems: LaneItem[] = [];
-  if (a?.lane) {
-    a.annotations.forEach((list) => {
-      for (const n of list) {
-        if (n.kind !== "note") continue;
-        laneItems.push({
-          id: n.key,
-          anchor: `#d-${domId(n.key)}`,
-          kind: "dot",
-          node: <NoteBody note={n.note} k={n.key} />,
-        });
-      }
-    });
-    a.denseBlocks.forEach((block) => {
-      laneItems.push({ id: plainKey(block), anchor: `[data-block="${block}"]`, kind: "para", node: <PlainTag block={block} /> });
-    });
   }
 
   return (

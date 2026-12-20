@@ -14,7 +14,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export type AiKind = "ask" | "chat" | "analyze" | "connect" | "assist" | "plain" | "recap";
-type Kind = AiKind | "register" | "login_fail";
+type Kind = AiKind | "feedback" | "register" | "login_fail";
 
 const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   ask: { max: 30, windowMs: HOUR },
@@ -26,6 +26,8 @@ const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   assist: { max: 40, windowMs: DAY },
   plain: { max: 60, windowMs: HOUR },
   recap: { max: 30, windowMs: DAY },
+  // A reader saying a gloss or note is wrong, or that they know a word. No Claude call, so no site cap.
+  feedback: { max: 200, windowMs: HOUR },
   // Per IP address.
   register: { max: 5, windowMs: HOUR },
   login_fail: { max: 10, windowMs: 15 * MINUTE },

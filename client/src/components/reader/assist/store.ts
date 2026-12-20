@@ -134,11 +134,32 @@ export function useHiddenKeys(itemId: string): { hidden: Set<string>; hide: (key
   };
 }
 
-/** Wrong? flags are kept here until the server has a place for them. */
+/** Wrong? flags: kept here at once, and sent to the server (see feedback.ts), which then leaves the item out of this reader's assists. */
 export function flagItem(itemId: string, key: string) {
   const list = readArray<{ item: string; key: string; at: number }>(FLAGGED_KEY).slice(-200);
   list.push({ item: itemId, key, at: Date.now() });
   write(FLAGGED_KEY, list);
+}
+
+const LAST_WORD_PREFIX = "orchard.assist.lastword.";
+
+/** The last word of the saved paragraph that was on screen, for the last-read mark. The app itself saves only the paragraph. */
+export interface LastWord {
+  block: number;
+  /** Index among the paragraph's words (runs of letters and digits). */
+  word: number;
+}
+export function saveLastWord(itemId: string, value: LastWord) {
+  write(LAST_WORD_PREFIX + itemId, value);
+}
+export function readLastWord(itemId: string): LastWord | null {
+  try {
+    const raw = window.localStorage.getItem(LAST_WORD_PREFIX + itemId);
+    const v = raw ? JSON.parse(raw) : null;
+    return v && Number.isInteger(v.block) && Number.isInteger(v.word) && v.word >= 0 ? { block: v.block, word: v.word } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** When this reader last had the article open, for the recap's "more than 30 minutes ago". */

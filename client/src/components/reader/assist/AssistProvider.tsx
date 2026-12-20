@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Assists, PlainPart, Recap } from "@shared/assist";
+import type { AssistGloss, Assists, PlainPart, Recap } from "@shared/assist";
 import { ASSIST_LIMITS, isParagraphBlock, paragraphNumberOf } from "@shared/assist";
 import type { Block, SavedItem } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { annotate, glossKey, noteKey, plainKey, type Ann } from "./annotate";
-import { flagItem, lastSeen, markSeen, useAssistSettings, useHiddenKeys, useKnownWords, type AssistSettings } from "./store";
-import { splitAfterLine } from "../lib";
+import { flagItem, lastSeen, markSeen, readLastWord, useAssistSettings, useHiddenKeys, useKnownWords, type AssistSettings } from "./store";
+import { kindOfKey, sendFeedback } from "./feedback";
+import { splitAfterLine, wordAt } from "../lib";
 
 export type AssistStatus = "off" | "loading" | "ready" | "unavailable";
 
@@ -48,6 +49,13 @@ export interface AssistContextValue {
   openGloss: OpenGloss | null;
   tapped: Set<string>;
   pressGloss: (ann: Extract<Ann, { kind: "gloss" }>, el: HTMLElement) => void;
+  /** Glosses whose label would collide with a neighbour's: they show as Marked instead. Set by the label layout. */
+  forcedMarked: Set<string>;
+  setForcedMarked: (keys: Set<string>) => void;
+  /** Glosses Claude could not explain, and the ones being tried again. */
+  glossFailed: (g: AssistGloss) => boolean;
+  glossRetrying: Set<string>;
+  retryGloss: (key: string) => void;
   closeGloss: (returnFocus?: boolean) => void;
   knowWord: (word: string) => void;
   hideItem: (key: string, flag: boolean) => void;
@@ -129,7 +137,7 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
 
   let status: AssistStatus;
   if (!settings.on || !hasText) status = "off";
-  else if (connected === false || assistsQuery.isError) status = "unavailable";
+  else if (connected === false || (assistsQuery.isError && !assistsQuery.data)) status = "unavailable";
   else if (assistsQuery.data) status = "ready";
   else status = "loading";
   const data = status === "ready" ? assistsQuery.data ?? null : null;
@@ -145,9 +153,13 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
   const caret = useMemo(() => {
     if (!caretOn || resumeBlock === null) return null;
     const text = blocks[resumeBlock]?.text ?? "";
+    // The last word of this paragraph that was on screen when the reader left; the paragraph's first word when none was kept.
+    const kept = readLastWord(item.id);
+    const word = kept && kept.block === resumeBlock ? wordAt(text, kept.word) : null;
+    if (word) return { block: resumeBlock, ...word };
     const m = /[\p{L}\p{N}]+/u.exec(text);
     return m ? { block: resumeBlock, start: m.index, end: m.index + m[0].length } : null;
-  }, [caretOn, resumeBlock, blocks]);
+  }, [caretOn, resumeBlock, blocks, item.id]);
   const dismissCaret = useCallback(() => setCaretOn(false), []);
 
   const recapBase = useMemo(() => {
@@ -204,9 +216,16 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
     (key: string, flag: boolean) => {
       hide(key);
       if (flag) flagItem(item.id, key);
+      sendFeedback(item.id, kindOfKey(key), key, flag ? "wrong" : "hide");
       setOpenGloss(null);
       setOpenNote(null);
-      showToast(flag ? "Hidden. Thanks for flagging it." : "Hidden.", { label: "Undo", run: () => unhide(key) });
+      showToast(flag ? "Hidden. Thanks for flagging it." : "Hidden.", {
+        label: "Undo",
+        run: () => {
+          unhide(key);
+          sendFeedback(item.id, kindOfKey(key), key, "restore");
+        },
+      });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hide, unhide, item.id, showToast],
@@ -215,16 +234,58 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
   const knowWord = useCallback(
     (word: string) => {
       addKnown(word);
+      sendFeedback(item.id, "gloss", word.toLowerCase(), "known");
       setOpenGloss(null);
-      showToast("Hidden.", { label: "Undo", run: () => removeKnown(word) });
+      showToast("Hidden.", {
+        label: "Undo",
+        run: () => {
+          removeKnown(word);
+          sendFeedback(item.id, "gloss", word.toLowerCase(), "restore");
+        },
+      });
     },
-    [addKnown, removeKnown, showToast],
+    [addKnown, removeKnown, showToast, item.id],
   );
 
   // ---- glosses -----------------------------------------------------------------------------------------------
   const [openGloss, setOpenGloss] = useState<OpenGloss | null>(null);
   const [tapped, setTapped] = useState<Set<string>>(new Set());
   const glossOpener = useRef<HTMLElement | null>(null);
+
+  // Collisions between two labels in one line are settled after layout (useGlossLabelLayout); the later word shows as Marked.
+  const [forcedMarked, setForcedMarkedState] = useState<Set<string>>(new Set());
+  const setForcedMarked = useCallback(
+    (next: Set<string>) =>
+      setForcedMarkedState((prev) => (prev.size === next.size && Array.from(next).every((k) => prev.has(k)) ? prev : next)),
+    [],
+  );
+
+  // A gloss Claude could not explain (empty, or its retry failed): the label says so in grey, and a tap tries again.
+  const [failedKeys, setFailedKeys] = useState<Set<string>>(new Set());
+  const [glossRetrying, setGlossRetrying] = useState<Set<string>>(new Set());
+  const glossFailed = useCallback((g: AssistGloss) => failedKeys.has(glossKey(g)) || !g.meaning.trim(), [failedKeys]);
+  const refetchAssists = assistsQuery.refetch;
+  const retryGloss = useCallback(
+    (key: string) => {
+      setGlossRetrying((r) => new Set(r).add(key));
+      void refetchAssists()
+        .then((res) => {
+          const g = res.data?.glosses.find((x) => glossKey(x) === key);
+          const ok = !res.isError && !!g && !!g.meaning.trim();
+          setFailedKeys((f) => {
+            const next = new Set(f);
+            if (ok) next.delete(key);
+            else next.add(key);
+            return next;
+          });
+          // Still failing: the full gloss opens so it can say so, with Try again.
+          if (!ok && glossOpener.current) setOpenGloss({ key, block: Number(key.split(":")[1]), splitAt: splitAfterLine(glossOpener.current) });
+          if (ok) setOpenGloss((o) => (o?.key === key ? null : o));
+        })
+        .finally(() => setGlossRetrying((r) => (r.has(key) ? new Set(Array.from(r).filter((k) => k !== key)) : r)));
+    },
+    [refetchAssists],
+  );
 
   const closeGloss = useCallback((returnFocus = false) => {
     setOpenGloss(null);
@@ -233,8 +294,14 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
 
   const pressGloss = useCallback(
     (ann: Extract<Ann, { kind: "gloss" }>, el: HTMLElement) => {
-      // Marked words show their label on the first tap, and the full gloss on the second.
-      if (settings.hard === "marked" && !tapped.has(ann.key)) {
+      // A gloss that failed tries again; the label says "…" meanwhile.
+      if (failedKeys.has(ann.key) || !ann.gloss.meaning.trim()) {
+        glossOpener.current = el;
+        retryGloss(ann.key);
+        return;
+      }
+      // Marked words (set so, or set so by a collision) show their label on the first tap, and the full gloss on the second.
+      if ((settings.hard === "marked" || forcedMarked.has(ann.key)) && !tapped.has(ann.key)) {
         setTapped((t) => new Set(t).add(ann.key));
         return;
       }
@@ -242,7 +309,7 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
       glossOpener.current = el;
       setOpenGloss({ key: ann.key, block: ann.gloss.block, splitAt: splitAfterLine(el) });
     },
-    [settings.hard, tapped, openGloss, closeGloss],
+    [settings.hard, tapped, openGloss, closeGloss, forcedMarked, failedKeys, retryGloss],
   );
 
   // A narrower or wider window re-wraps the lines, so the gloss would no longer sit under its line.
@@ -273,8 +340,9 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
       try {
         let parts: PlainPart[];
         if (import.meta.env.DEV && fixture) {
-          const { fixturePlain } = await import("./fixture");
+          const { fixturePlain, fixturePlainFails } = await import("./fixture");
           await new Promise((r) => setTimeout(r, 700));
+          if (fixturePlainFails()) throw new Error("fixture");
           parts = fixturePlain().parts;
         } else {
           const res = await apiRequest("POST", `/api/items/${item.id}/plain`, { block });
@@ -324,6 +392,11 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
     openGloss: settings.on && settings.hard !== "off" ? openGloss : null,
     tapped,
     pressGloss,
+    forcedMarked,
+    setForcedMarked,
+    glossFailed,
+    glossRetrying,
+    retryGloss,
     closeGloss,
     knowWord,
     hideItem,

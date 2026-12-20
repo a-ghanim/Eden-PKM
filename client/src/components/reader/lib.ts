@@ -453,3 +453,60 @@ export function scrollPageTo(top: number, smooth: boolean) {
   };
   requestAnimationFrame(step);
 }
+
+// ---- the last word read ---------------------------------------------------------------------------------------
+
+const WORD_RUN = /[\p{L}\p{N}]+/gu;
+
+/** Character range of the word with this index in a block's text (words are runs of letters and digits), or null. */
+export function wordAt(text: string, index: number): { start: number; end: number } | null {
+  let i = 0;
+  for (const m of text.matchAll(WORD_RUN)) {
+    if (i === index) return { start: m.index!, end: m.index! + m[0].length };
+    i++;
+  }
+  return null;
+}
+
+/**
+ * Index of the last word of this paragraph that is on screen: the word nearest the bottom of the viewport, or
+ * the paragraph's last word when all of it is visible. Null when the paragraph is not on screen or not laid out.
+ */
+export function lastVisibleWord(el: HTMLElement, text: string): number | null {
+  if (!el.isConnected) return null;
+  const box = el.getBoundingClientRect();
+  if (box.height === 0 || box.bottom < 0 || box.top > window.innerHeight) return null;
+  const nodes: { node: Text; from: number }[] = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (isAssistText(n, el) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  let total = 0;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    nodes.push({ node: n as Text, from: total });
+    total += n.textContent?.length ?? 0;
+  }
+  const at = (offset: number, end: boolean) => {
+    for (const { node, from } of nodes) {
+      const len = node.textContent?.length ?? 0;
+      if (offset > from && offset < from + len) return { node, offset: offset - from };
+      if (!end && offset === from) return { node, offset: 0 };
+      if (end && offset === from + len) return { node, offset: len };
+    }
+    return null;
+  };
+  const range = document.createRange();
+  let found: number | null = null;
+  let i = 0;
+  for (const m of text.matchAll(WORD_RUN)) {
+    const a = at(m.index!, false);
+    const b = at(m.index! + m[0].length, true);
+    if (a && b) {
+      range.setStart(a.node, a.offset);
+      range.setEnd(b.node, b.offset);
+      const r = range.getClientRects()[0];
+      if (r && r.top < window.innerHeight - 4) found = i;
+    }
+    i++;
+  }
+  return found;
+}

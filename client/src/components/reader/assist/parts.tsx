@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import type { AssistGloss, AssistNote } from "@shared/assist";
 import type { Block } from "@shared/schema";
 import { isParagraph, scrollBlockToThird } from "../lib";
@@ -27,6 +28,8 @@ export const S = {
   plainFailed: "Couldn't put this in plain words.",
   tryAgain: "Try again",
   unreachable: "Claude isn't reachable right now. The text is all here.",
+  glossFailedLabel: "Couldn't explain this",
+  glossFailedFull: "Couldn't explain this word.",
 } as const;
 
 // ---- gloss -----------------------------------------------------------------------------------------------------
@@ -39,28 +42,97 @@ function labelWidth(text: string): number {
   return measureCtx.measureText(text).width;
 }
 
-/** A label above a word that would leave the column is moved back inside it. */
-function useLabelClamp(ref: RefObject<HTMLElement>, label: string, active: boolean) {
+/**
+ * Where each gloss label sits, settled after layout and again whenever the column or the fonts change:
+ * a label that would leave the column is moved back inside it; when two labels in one line would overlap,
+ * the later one shifts toward the end of its word; if it still collides (or still does not fit), that word
+ * is shown as Marked instead (dotted underline, label on tap). Same as the still's clampLabels().
+ */
+export function useGlossLabelLayout(root: RefObject<HTMLElement>) {
+  const a = useAssist();
+  const setForced = a?.setForcedMarked;
+  const hard = a?.settings.hard;
+  const on = a?.settings.on;
+  const annotations = a?.annotations;
+  const openKey = a?.openGloss?.key;
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !active) return;
-    const fit = () => {
-      const col = el.closest<HTMLElement>(".matn");
-      if (!col) return;
-      const c = col.getBoundingClientRect();
-      const w = el.getBoundingClientRect();
-      const half = labelWidth(label) / 2;
-      const center = w.left + w.width / 2;
-      let dx = 0;
-      if (center + half > c.right) dx = c.right - (center + half);
-      else if (center - half < c.left) dx = c.left - (center - half);
-      el.style.setProperty("--dx", `${dx.toFixed(1)}px`);
+    const el = root.current;
+    if (!el || !setForced) return;
+    let frame = 0;
+    const run = () => {
+      const words = Array.from(el.querySelectorAll<HTMLElement>(".gloss-word"));
+      words.forEach((w) => w.style.removeProperty("--dx"));
+      if (!on || hard !== "above" || words.length === 0) return setForced(new Set());
+      const cs = getComputedStyle(el);
+      const col = el.getBoundingClientRect();
+      const left = col.left + (parseFloat(cs.paddingLeft) || 0);
+      const right = col.right - (parseFloat(cs.paddingRight) || 0);
+      const rtl = cs.direction === "rtl";
+      const gap = 6;
+      const items = words.map((w) => {
+        const r = w.getBoundingClientRect();
+        const half = labelWidth(w.dataset.label ?? "") / 2;
+        const center = r.left + r.width / 2;
+        // Clamp to the column first.
+        let dx = 0;
+        if (center + half > right) dx = right - (center + half);
+        else if (center - half < left) dx = left - (center - half);
+        return { w, key: w.dataset.ann ?? "", r, half, center, dx };
+      });
+      // Group by line.
+      items.sort((x, y) => x.r.top - y.r.top);
+      const lines: (typeof items)[] = [];
+      for (const it of items) {
+        const line = lines[lines.length - 1];
+        if (line && it.r.top - line[0].r.top < 6) line.push(it);
+        else lines.push([it]);
+      }
+      const forced = new Set<string>();
+      for (const line of lines) {
+        line.sort((x, y) => (rtl ? y.center - x.center : x.center - y.center));
+        let edge: number | null = null; // far edge of the last label shown: its right edge (LTR) or left edge (RTL)
+        for (const it of line) {
+          let x0 = it.center - it.half + it.dx;
+          let x1 = it.center + it.half + it.dx;
+          let dx = it.dx;
+          if (edge !== null) {
+            if (!rtl && x0 < edge + gap) {
+              const shift = edge + gap - x0;
+              dx += shift;
+              x0 += shift;
+              x1 += shift;
+            } else if (rtl && x1 > edge - gap) {
+              const shift = x1 - (edge - gap);
+              dx -= shift;
+              x0 -= shift;
+              x1 -= shift;
+            }
+          }
+          // It may start no later than its word's end, and must stay inside the column.
+          const tooFar = rtl ? x1 < it.r.left + 4 : x0 > it.r.right - 4;
+          if (tooFar || x1 > right + 0.5 || x0 < left - 0.5) {
+            forced.add(it.key);
+            continue;
+          }
+          it.w.style.setProperty("--dx", `${dx.toFixed(1)}px`);
+          edge = rtl ? x0 : x1;
+        }
+      }
+      setForced(forced);
     };
-    fit();
-    window.addEventListener("resize", fit);
-    document.fonts?.ready.then(fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [ref, label, active]);
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(run);
+    };
+    run();
+    const ro = new ResizeObserver(schedule);
+    ro.observe(el);
+    document.fonts?.ready.then(schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [root, setForced, hard, on, annotations, openKey]);
 }
 
 export function GlossWord({ ann, children }: { ann: Extract<Ann, { kind: "gloss" }>; children: ReactNode }) {
@@ -68,17 +140,20 @@ export function GlossWord({ ann, children }: { ann: Extract<Ann, { kind: "gloss"
   const ref = useRef<HTMLButtonElement>(null);
   const g = ann.gloss;
   const open = a.openGloss?.key === ann.key;
-  const marked = a.settings.hard === "marked";
-  useLabelClamp(ref, g.label, a.settings.hard === "above");
+  const failed = a.glossFailed(g);
+  const retrying = a.glossRetrying.has(ann.key);
+  const marked = a.settings.hard === "marked" || a.forcedMarked.has(ann.key);
+  const label = retrying ? "…" : failed ? S.glossFailedLabel : g.label;
   return (
     <button
       ref={ref}
       type="button"
-      className={`gloss-word assist-in${marked ? " is-marked" : ""}${marked && a.tapped.has(ann.key) ? " is-tapped" : ""}${open ? " is-open" : ""}`}
-      data-label={g.label}
+      className={`gloss-word assist-in${marked ? " is-marked" : ""}${marked && a.tapped.has(ann.key) ? " is-tapped" : ""}${open ? " is-open" : ""}${failed ? " is-failed" : ""}${retrying ? " is-loading" : ""}`}
+      data-label={label}
       data-ann={ann.key}
       aria-expanded={open}
-      aria-label={`${g.word}, gloss: ${g.label}`}
+      aria-busy={retrying || undefined}
+      aria-label={failed ? `${g.word}, ${S.glossFailedLabel.toLowerCase()}. Press to try again` : `${g.word}, gloss: ${g.label}`}
       onClick={(e) => {
         e.stopPropagation();
         a.pressGloss(ann, e.currentTarget);
@@ -95,6 +170,8 @@ export function GlossFull({ gloss, ann, ar }: { gloss: AssistGloss; ann: string;
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);
+  const failed = a.glossFailed(gloss);
+  const retrying = a.glossRetrying.has(ann);
   return (
     <span
       ref={ref}
@@ -102,7 +179,8 @@ export function GlossFull({ gloss, ann, ar }: { gloss: AssistGloss; ann: string;
       role="region"
       tabIndex={-1}
       aria-label={`Gloss for ${gloss.word}`}
-      className={`gloss-full${ar ? " is-rtl" : ""}`}
+      aria-busy={retrying || undefined}
+      className={`gloss-full${ar ? " is-rtl" : ""}${failed ? " is-failed" : ""}`}
       dir={ar ? "rtl" : "ltr"}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -111,6 +189,21 @@ export function GlossFull({ gloss, ann, ar }: { gloss: AssistGloss; ann: string;
         }
       }}
     >
+      {failed ? (
+        <>
+          <span className="gf-line">
+            <span className="ltr-run" dir="ltr">
+              {S.glossFailedFull}
+            </span>
+          </span>
+          <span className="gf-actions">
+            <button type="button" className="retry" disabled={retrying} onClick={() => a.retryGloss(ann)}>
+              {S.tryAgain}
+            </button>
+          </span>
+        </>
+      ) : (
+        <>
       <span className="gf-line">
         {ar && (
           <>
@@ -143,6 +236,8 @@ export function GlossFull({ gloss, ann, ar }: { gloss: AssistGloss; ann: string;
           {S.wrong}
         </button>
       </span>
+        </>
+      )}
     </span>
   );
 }
@@ -152,21 +247,24 @@ export function GlossFull({ gloss, ann, ar }: { gloss: AssistGloss; ann: string;
 export function NoteDot({ ann }: { ann: Extract<Ann, { kind: "note" }> }) {
   const a = useAssist()!;
   const n = ann.note;
+  // The anchor is an empty inline box and the dot is positioned out of the line, so the dot arriving moves no word.
   return (
-    <button
-      type="button"
-      className="note-dot assist-in"
-      id={`d-${domId(ann.key)}`}
-      data-ann={ann.key}
-      aria-describedby={a.lane ? `n-${domId(ann.key)}` : undefined}
-      aria-label={`Note on ${n.title}`}
-      aria-haspopup={a.lane ? undefined : "dialog"}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (a.lane) a.lightNote(ann.key);
-        else a.setOpenNote(a.openNote?.key === ann.key ? null : { key: ann.key, anchor: e.currentTarget });
-      }}
-    />
+    <span className="note-anchor assist-in">
+      <button
+        type="button"
+        className="note-dot"
+        id={`d-${domId(ann.key)}`}
+        data-ann={ann.key}
+        aria-describedby={a.lane ? `n-${domId(ann.key)}` : undefined}
+        aria-label={`Note on ${n.title}`}
+        aria-haspopup={a.lane ? undefined : "dialog"}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (a.lane) a.lightNote(ann.key);
+          else a.setOpenNote(a.openNote?.key === ann.key ? null : { key: ann.key, anchor: e.currentTarget });
+        }}
+      />
+    </span>
   );
 }
 
@@ -297,77 +395,73 @@ export function NoteOverlay() {
 
 export interface LaneItem {
   id: string;
+  /** The block the item belongs to: it is rendered right after that paragraph, so keyboard order follows the text. */
+  block: number;
   /** The element the item sits level with: the note's dot, or a paragraph's first line. */
   anchor: string;
   kind: "dot" | "para";
   node: ReactNode;
 }
 
+/** One lane item, in the article right after its paragraph; the margin lane places it beside the text with CSS (position: absolute). */
+export function LaneSlot({ item }: { item: LaneItem }) {
+  return (
+    <div data-lane-item={item.id} className="lane-item">
+      {item.node}
+    </div>
+  );
+}
+
 /**
- * The margin beside the column. Items sit level with what they are about; a later one moves below an
+ * The margin beside the column. Its items live in the article, each right after its paragraph (so Tab reaches a
+ * note after the text it is about), and are placed here: level with what they are about, a later one below an
  * earlier one and never over it. The lane is reserved even when empty, so the column never moves.
  */
 export function MarginLane({ items, watch }: { items: LaneItem[]; watch: RefObject<HTMLElement> }) {
-  const laneRef = useRef<HTMLDivElement>(null);
-  const [tops, setTops] = useState<Record<string, number>>({});
   const a = useAssist()!;
   const signature = items.map((i) => i.id).join("|") + (a.openGloss?.key ?? "") + Object.values(a.plain).map((p) => (p.open ? p.status : "-")).join("");
 
   useLayoutEffect(() => {
-    const lane = laneRef.current;
-    if (!lane) return;
+    const article = watch.current;
+    if (!article) return;
     let frame = 0;
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const laneTop = lane.getBoundingClientRect().top;
+        const articleTop = article.getBoundingClientRect().top;
         const placed = items
           .map((it) => {
             const target = document.querySelector<HTMLElement>(it.anchor);
-            const own = lane.querySelector<HTMLElement>(`[data-lane-item="${CSS.escape(it.id)}"]`);
+            const own = article.querySelector<HTMLElement>(`[data-lane-item="${CSS.escape(it.id)}"]`);
             if (!target || !own) return null;
             const r = target.getBoundingClientRect();
             const first = (own.firstElementChild as HTMLElement | null)?.getBoundingClientRect().height ?? 19;
             const center = it.kind === "dot" ? r.top + r.height / 2 : r.top + (parseFloat(getComputedStyle(target).lineHeight) || 38) / 2;
-            return { it, own, top: center - laneTop - Math.min(first, 19) / 2 };
+            return { own, top: center - articleTop - Math.min(first, 19) / 2 };
           })
           .filter((x): x is NonNullable<typeof x> => x !== null)
           .sort((x, y) => x.top - y.top);
-        const next: Record<string, number> = {};
         let prev = -1e9;
         for (const p of placed) {
           const top = Math.max(p.top, prev + 10);
-          next[p.it.id] = Math.round(top);
+          p.own.style.top = `${Math.round(top)}px`;
+          p.own.dataset.placed = "1";
           prev = top + p.own.getBoundingClientRect().height;
         }
-        setTops((old) => {
-          const keys = Object.keys(next);
-          return keys.length === Object.keys(old).length && keys.every((k) => old[k] === next[k]) ? old : next;
-        });
       });
     };
     measure();
     const ro = new ResizeObserver(measure);
-    if (watch.current) ro.observe(watch.current);
-    window.addEventListener("resize", measure);
+    ro.observe(article);
     document.fonts?.ready.then(measure);
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
-      window.removeEventListener("resize", measure);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, watch]);
 
-  return (
-    <div ref={laneRef} className="hashiya" data-testid="margin-lane">
-      {items.map((it) => (
-        <div key={it.id} data-lane-item={it.id} className="lane-item" style={{ top: tops[it.id] ?? 0, visibility: tops[it.id] === undefined ? "hidden" : undefined }}>
-          {it.node}
-        </div>
-      ))}
-    </div>
-  );
+  return <div className="hashiya" data-testid="margin-lane" aria-hidden="true" />;
 }
 
 // ---- plain words -----------------------------------------------------------------------------------------------
@@ -455,10 +549,53 @@ export function Unfold({ block, ar }: { block: number; ar: boolean }) {
 export function RecapBlock({ blocks }: { blocks: Block[] }) {
   const a = useAssist()!;
   const [leaving, setLeaving] = useState(false);
+  const ref = useRef<HTMLElement>(null);
   const r = a.recap;
   useLayoutEffect(() => {
     if (r) a.recapShown();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!r]);
+
+  // It goes with Dismiss or when the reader has scrolled past it (its bottom has left the top of the window): a 200 ms fade, then
+  // it is removed for the rest of the visit. Removing it from above the window must not move the text, so the page is put back.
+  const leave = () => {
+    const el = ref.current;
+    if (!el) return;
+    setLeaving(true);
+    window.setTimeout(() => {
+      const anchor = Array.from(document.querySelectorAll<HTMLElement>("[data-block]")).find((b) => b.getBoundingClientRect().bottom > 0);
+      const before = anchor?.getBoundingClientRect().top;
+      flushSync(() => a.dismissRecap());
+      if (anchor && before !== undefined) {
+        const drift = anchor.getBoundingClientRect().top - before;
+        if (Math.abs(drift) > 0.5) window.scrollBy({ top: drift, behavior: "instant" });
+      }
+    }, 200);
+  };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  const gone = useRef(false);
+  useEffect(() => {
+    if (!r) return;
+    const shownAt = performance.now();
+    let frame = 0;
+    const check = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        // The jump to the resumed paragraph, right after it opens, is not the reader scrolling past.
+        if (gone.current || performance.now() - shownAt < 800) return;
+        const box = ref.current?.getBoundingClientRect();
+        if (box && box.bottom < 0) {
+          gone.current = true;
+          leaveRef.current();
+        }
+      });
+    };
+    window.addEventListener("scroll", check, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", check);
+    };
   }, [!!r]);
   if (!r) return null;
   const jump = () => {
@@ -468,14 +605,14 @@ export function RecapBlock({ blocks }: { blocks: Block[] }) {
   };
   const range = r.recap.from === r.recap.to ? `¶ ${r.recap.from}` : `¶ ${r.recap.from}–${r.recap.to}`;
   return (
-    <section className={`recap assist-in${leaving ? " is-leaving" : ""}`} role="region" aria-label={S.whereYouWere} dir="ltr" data-testid="assist-recap">
+    <section ref={ref} className={`recap assist-in${leaving ? " is-leaving" : ""}`} role="region" aria-label={S.whereYouWere} dir="ltr" data-testid="assist-recap">
       <div className="recap-head">
         <span>{S.whereYouWere}</span>
         <button
           type="button"
           onClick={() => {
-            setLeaving(true);
-            window.setTimeout(a.dismissRecap, 200);
+            gone.current = true;
+            leave();
           }}
         >
           {S.dismiss}

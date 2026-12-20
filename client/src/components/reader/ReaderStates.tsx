@@ -85,12 +85,11 @@ interface EmptyProps {
   testId: string;
 }
 
-/** Orchard's empty pattern: the sphere, a serif line, a muted line, a button. */
+/** The reader's empty pattern: a line, a muted line, a button. */
 function ReaderEmpty({ title, hint, children, testId }: EmptyProps) {
   return (
     <div className="flex flex-col items-center justify-center text-center px-6 py-24" data-testid={testId}>
-      <div className="w-20 h-20 sphere-glass opacity-40 mb-6" aria-hidden="true" />
-      <h1 className="font-serif text-2xl mb-3">{title}</h1>
+      <h1 className="font-sans text-xl font-semibold mb-3">{title}</h1>
       {hint && <p className="text-muted-foreground mb-6">{hint}</p>}
       {!hint && <div className="mb-3" />}
       <div className="flex items-center gap-2">{children}</div>

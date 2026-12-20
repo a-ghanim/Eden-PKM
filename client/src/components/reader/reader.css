@@ -220,16 +220,25 @@ html:has(.reader-page) :focus-visible {
   position: relative;
   min-width: 0;
 }
+/* A lane item lives in the article right after its paragraph and is placed in the margin lane (the column's end side). */
 .reader-page .lane-item {
   position: absolute;
-  inset-inline: 0;
+  inset-inline-end: calc(-1 * (var(--lane) + var(--gutter)));
+  width: var(--lane);
+  top: 0;
+}
+.reader-page .lane-item:not([data-placed]) {
+  visibility: hidden;
 }
 .reader-page .matn {
+  position: relative;
   min-width: 0;
   font: 400 var(--fs) / var(--lead) var(--serif);
   font-optical-sizing: auto;
   color: var(--ink1);
-  text-wrap: pretty;
+  /* Not "pretty": it re-balances a paragraph's last lines differently once a glossed word (an inline box) is in them,
+     so a line would move when Claude's help arrives. Plain wrapping breaks the same lines with or without it. */
+  text-wrap: wrap;
   overflow-wrap: break-word;
 }
 .reader-page .matn-p,
@@ -476,6 +485,23 @@ html:has(.reader-page) :focus-visible {
 .reader-page .gloss-word.is-marked.is-tapped::before {
   display: block;
 }
+/* A gloss Claude could not explain says so, in grey, even when hard words are Marked; a tap tries again. */
+.reader-page .gloss-word.is-failed::before {
+  display: block;
+  color: var(--grey);
+}
+.reader-page .gloss-word.is-loading {
+  cursor: progress;
+}
+.reader-page .gloss-full.is-failed {
+  color: var(--grey);
+}
+.reader-page .gloss-full.is-failed .gf-actions button,
+.reader-page .unfold .retry {
+  color: var(--ink2);
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
 
 /* ---------- gloss-full (opens under the line; text below moves down) ---------- */
 .reader-page .gloss-full {
@@ -538,16 +564,22 @@ html:has(.reader-page) :focus-visible {
 }
 
 /* ---------- notes: note-dot, note (hashiya) ---------- */
-.reader-page .note-dot {
+/* The anchor is an empty inline box: it takes no width, so the dot arriving moves no word and no line. */
+.reader-page .note-anchor {
   position: relative;
-  display: inline-block;
+  display: inline;
+}
+.reader-page .note-dot {
+  position: absolute;
+  inset-inline-start: 3px;
+  top: 0.5em;
+  display: block;
   width: 5px;
   height: 5px;
-  margin-inline: 3px 1px;
+  padding: 0;
   border-radius: 50%;
   background: var(--ink2);
-  vertical-align: 0.38em;
-  transition: width 120ms, height 120ms;
+  transition: transform 120ms;
   cursor: pointer;
 }
 .reader-page .note-dot::after {
@@ -556,10 +588,7 @@ html:has(.reader-page) :focus-visible {
   inset: -10px;
 }
 .reader-page .note-dot:hover {
-  width: 7px;
-  height: 7px;
-  margin-inline: 2px 0;
-  vertical-align: 0.34em;
+  transform: scale(1.4);
 }
 .reader-page .note-dot:focus-visible {
   outline: 2px solid var(--ink2);
@@ -795,7 +824,6 @@ html:has(.reader-page) :focus-visible {
 /* ---------- last-read ---------- */
 .reader-page .last-read {
   position: relative;
-  margin-inline-start: 4px;
   background: var(--tint14);
 }
 .reader-page .last-read::before {
@@ -1017,6 +1045,83 @@ html:has(.reader-page) :focus-visible {
   from {
     transform: translateY(100%);
   }
+}
+
+/* ---------- the rest of the reader: speaking paragraph, Kept / Connected / Ask panel, mini player, selection tools, end ----------
+   Paper and ink grounds, hairline rules, Plex Sans chrome, ink 1 for the app, square corners, no glass or shadows.
+   The only cobalt is Claude's: Ask's answers. These open in portals as well, so they are scoped to the page's html, not to .reader-page. */
+.reader-page .reader-block {
+  border-radius: 0;
+}
+.reader-page .reader-block::before {
+  background: var(--ink1);
+  border-radius: 0;
+}
+.reader-page .reader-block::after {
+  background: color-mix(in srgb, var(--ink1) 8%, transparent);
+  border-radius: 0;
+}
+html:has(.reader-page) .reader-kept-rule {
+  border-inline-start: 1px solid var(--rule-strong);
+}
+html:has(.reader-page) [data-testid="panel-reader-desktop"] {
+  background: var(--paper);
+  border-left: 1px solid var(--rule);
+}
+html:has(.reader-page) [data-testid="panel-reader"] {
+  font-family: var(--sans);
+  color: var(--ink1);
+}
+html:has(.reader-page) [data-testid="panel-reader"] [role="tab"] {
+  font: 400 13px/1 var(--sans);
+  color: var(--grey);
+  border-bottom-width: 1px;
+  border-color: transparent;
+}
+html:has(.reader-page) [data-testid="panel-reader"] [role="tab"][data-state="active"] {
+  color: var(--ink1);
+  font-weight: 500;
+  border-bottom-color: var(--ink1);
+}
+html:has(.reader-page) [data-testid="panel-reader"] h2,
+html:has(.reader-page) [data-testid="panel-reader"] h3 {
+  font-family: var(--sans);
+  color: var(--ink1);
+}
+html:has(.reader-page) [data-testid="panel-reader"] .border-border\/30,
+html:has(.reader-page) [data-testid="panel-reader"] .border-border\/40 {
+  border-color: var(--rule);
+}
+html:has(.reader-page) .ask-question {
+  background: transparent;
+  border: 1px solid var(--rule-strong);
+  color: var(--ink1);
+}
+/* Ask's answers are Claude's: ink 2 in the sans, on the 8 % ground with a 2 px rule on the start edge, like the unfold. */
+html:has(.reader-page) .ask-answer {
+  max-width: none;
+  padding: 10px 16px;
+  background: var(--tint8);
+  border-inline-start: 2px solid var(--ink2);
+  color: var(--ink2);
+  font: 400 15px/1.6 var(--sans);
+  letter-spacing: 0;
+}
+html:has(.reader-page) .ask-answer[dir="rtl"] {
+  font: 400 16px/1.9 var(--ar-sans);
+}
+html:has(.reader-page) .ask-answer * {
+  font-family: inherit;
+}
+html:has(.reader-page) [data-testid="player-mini"] [role="group"],
+html:has(.reader-page) [data-testid="player-mini"] button.bg-popover,
+html:has(.reader-page) .selection-bar {
+  background: var(--paper);
+  border-color: var(--rule-strong);
+  box-shadow: none;
+}
+html:has(.reader-page) [data-testid="panel-reader"] button[type="submit"] {
+  border-radius: 2px;
 }
 
 /* ---------- items appear without moving any line ---------- */

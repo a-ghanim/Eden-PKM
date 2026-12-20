@@ -69,7 +69,7 @@ export function MiniPlayer(props: MiniPlayerProps) {
               variant="outline"
               size="sm"
               onClick={onBackToVoice}
-              className="pointer-events-auto rounded-full bg-popover border-popover-border shadow-lg"
+              className="pointer-events-auto rounded-md bg-popover border-popover-border"
               data-testid="button-back-to-voice"
             >
               {`Back to paragraph ${paragraph}`}
@@ -78,7 +78,7 @@ export function MiniPlayer(props: MiniPlayerProps) {
           <div
             role="group"
             aria-label="Listening"
-            className="pointer-events-auto flex items-center gap-1 max-w-[calc(100vw-1rem)] rounded-full bg-popover border border-popover-border shadow-lg p-1 font-sans tabular-nums"
+            className="pointer-events-auto flex items-center gap-1 max-w-[calc(100vw-1rem)] rounded-md bg-popover border border-popover-border p-1 font-sans tabular-nums"
           >
             <Button
               variant="ghost"

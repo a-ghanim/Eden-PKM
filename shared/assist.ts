@@ -120,3 +120,15 @@ export function findWord(text: string, word: string, from = 0, caseless = false)
   }
   return -1;
 }
+
+/** What a reader can say about one piece of Claude's help. `restore` takes back an earlier `hide`, `wrong` or `known`. */
+export const FEEDBACK_KINDS = ["gloss", "note", "plain", "recap"] as const;
+export const FEEDBACK_ACTIONS = ["wrong", "hide", "known", "restore"] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+export type FeedbackAction = (typeof FEEDBACK_ACTIONS)[number];
+
+/** The keys a reader's hide/wrong calls use, the same on the client and the server. */
+export const glossFeedbackKey = (g: { block: number; word: string }) => `g:${g.block}:${g.word}`;
+export const noteFeedbackKey = (n: { block: number; name: string }) => `n:${n.block}:${n.name}`;
+export const plainFeedbackKey = (block: number) => `p:${block}`;
+export const recapFeedbackKey = (lastBlock: number) => `r:${lastBlock}`;

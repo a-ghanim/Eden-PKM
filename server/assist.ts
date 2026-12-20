@@ -7,13 +7,19 @@ import Anthropic, {
   RateLimitError,
 } from "@anthropic-ai/sdk";
 import type { Express, Response } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { fromZodError } from "zod-validation-error";
-import { assistCache, type Block, type SavedItem } from "@shared/schema";
+import { assistCache, assistFeedback, type Block, type SavedItem } from "@shared/schema";
 import {
   ASSIST_LIMITS,
+  FEEDBACK_ACTIONS,
+  FEEDBACK_KINDS,
   findWord,
+  glossFeedbackKey,
+  noteFeedbackKey,
+  plainFeedbackKey,
+  recapFeedbackKey,
   isArabicLetters,
   isParagraphBlock,
   paragraphNumberOf,
@@ -23,7 +29,7 @@ import {
   type Recap,
 } from "@shared/assist";
 import { db } from "./db";
-import { spendAi } from "./limits";
+import { spendAi, take } from "./limits";
 import { FALLBACK, MODEL, ai, aiConnected, markDisconnected, textOf } from "./ai";
 import { isAuthenticated } from "./auth";
 import { storage } from "./storage";
@@ -261,6 +267,42 @@ export function validateAssists(raw: unknown, blocks: Block[], arabic: boolean):
   return out;
 }
 
+// ---- what the reader said no to ------------------------------------------------------------------------------
+
+/** Keys this reader hid or flagged in this article, and the words they know (in any article). */
+function feedbackOf(itemId: string, userId: string): { hidden: Set<string>; known: Set<string> } {
+  const rows = db.select().from(assistFeedback).where(eq(assistFeedback.userId, userId)).all();
+  const hidden = new Set<string>();
+  const known = new Set<string>();
+  for (const r of rows) {
+    if (r.action === "known") known.add(r.key.toLowerCase());
+    else if (r.itemId === itemId) hidden.add(`${r.kind}:${r.key}`);
+  }
+  return { hidden, known };
+}
+
+/** The assists as this reader should get them: no hidden or wrong gloss, note or plain-words flag, no word they know. */
+function forReader(assists: Assists, itemId: string, userId: string): Assists {
+  const { hidden, known } = feedbackOf(itemId, userId);
+  if (hidden.size === 0 && known.size === 0) return assists;
+  return {
+    ...assists,
+    glosses: assists.glosses.filter((g) => !hidden.has(`gloss:${glossFeedbackKey(g)}`) && !known.has(g.word.toLowerCase())),
+    notes: assists.notes.filter((n) => !hidden.has(`note:${noteFeedbackKey(n)}`)),
+    dense: assists.dense.filter((b) => !hidden.has(`plain:${plainFeedbackKey(b)}`)),
+  };
+}
+
+function isHidden(itemId: string, userId: string, kind: "plain" | "recap", key: string): boolean {
+  return feedbackOf(itemId, userId).hidden.has(`${kind}:${key}`);
+}
+
+const feedbackRequest = z.object({
+  kind: z.enum(FEEDBACK_KINDS),
+  key: z.string().min(1).max(300),
+  action: z.enum(FEEDBACK_ACTIONS),
+});
+
 // ---- cache and calls ---------------------------------------------------------------------------------------
 
 function cached<T>(key: string, userId: string): T | null {
@@ -390,7 +432,7 @@ export function registerAssistRoutes(app: Express): void {
     if (blocks.length === 0) return res.status(404).json({ error: "No text" });
     const key = `assists:${item.id}`;
     const have = cached<Assists>(key, userId);
-    if (have) return res.json(have);
+    if (have) return res.json(forReader(have, item.id, userId));
     if (!(await gate(res, "assist", userId))) return;
     try {
       // The same rule the reader uses: the page says Arabic, or its title is Arabic.
@@ -406,10 +448,43 @@ export function registerAssistRoutes(app: Express): void {
       );
       const assists = validateAssists(raw, blocks, arabic);
       remember(key, item, userId, assists);
-      res.json(assists);
+      res.json(forReader(assists, item.id, userId));
     } catch (error) {
       sendFailure(res, error, "assists");
     }
+  });
+
+  // "Wrong?", "Hide" and "I know this word": kept for this reader, and honoured by the routes above from then on.
+  app.post("/api/items/:id/assist-feedback", isAuthenticated, async (req: any, res: Response) => {
+    const parsed = feedbackRequest.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: fromZodError(parsed.error).message });
+    const userId: string = req.user!.id;
+    const item = await storage.getItem(req.params.id, userId);
+    if (!item) return res.status(404).json({ error: "Item not found" });
+    const { kind, key, action } = parsed.data;
+    // A known word is a gloss's word; the other two actions hide one of Claude's items.
+    if (action === "known" && kind !== "gloss") return res.status(400).json({ error: "Only a word can be known" });
+    if (!take("feedback", userId)) return res.status(429).json({ error: "limit" });
+    // A known word is stored in lower case, whichever way it was written.
+    const storedKey = kind === "gloss" && !key.startsWith("g:") ? key.toLowerCase() : key;
+    const row = and(
+      eq(assistFeedback.userId, userId),
+      eq(assistFeedback.itemId, item.id),
+      eq(assistFeedback.kind, kind),
+      eq(assistFeedback.key, storedKey),
+    );
+    if (action === "restore") {
+      db.delete(assistFeedback).where(row).run();
+    } else {
+      db.insert(assistFeedback)
+        .values({ userId, itemId: item.id, kind, key: storedKey, action, createdAt: Date.now() })
+        .onConflictDoUpdate({
+          target: [assistFeedback.userId, assistFeedback.itemId, assistFeedback.kind, assistFeedback.key],
+          set: { action, createdAt: Date.now() },
+        })
+        .run();
+    }
+    res.json({ ok: true });
   });
 
   app.post("/api/items/:id/plain", isAuthenticated, async (req: any, res: Response) => {
@@ -422,6 +497,7 @@ export function registerAssistRoutes(app: Express): void {
     const block = blocks[parsed.data.block];
     if (!block || !isParagraphBlock(block)) return res.status(400).json({ error: "Not a paragraph" });
     const key = `plain:${item.id}:${parsed.data.block}`;
+    if (isHidden(item.id, userId, "plain", plainFeedbackKey(parsed.data.block))) return res.status(410).json({ error: "hidden" });
     const have = cached<PlainWords>(key, userId);
     if (have) return res.json(have);
     if (!(await gate(res, "plain", userId))) return;
@@ -472,6 +548,7 @@ export function registerAssistRoutes(app: Express): void {
     // The recap is for a return past the second paragraph and before the last two.
     if (last >= blocks.length || resumeAt <= 2 || resumeAt > total - 2) return res.status(400).json({ error: "No recap here" });
     const key = `recap:${item.id}:${last}`;
+    if (isHidden(item.id, userId, "recap", recapFeedbackKey(last))) return res.status(410).json({ error: "hidden" });
     const have = cached<Recap>(key, userId);
     if (have) return res.json(have);
     if (!(await gate(res, "recap", userId))) return;

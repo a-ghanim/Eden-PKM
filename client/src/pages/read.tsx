@@ -33,6 +33,7 @@ import {
 } from "@/components/reader/SelectionTools";
 import {
   blockElement,
+  lastVisibleWord,
   bodyWords,
   focusQuietly,
   isArabicItem,
@@ -55,6 +56,7 @@ import {
 import { cancelDelete, commitDelete, holdDelete } from "@/components/reader/pendingDelete";
 import { AssistProvider, useAssist } from "@/components/reader/assist/AssistProvider";
 import { AssistToast, Legend, NoteOverlay } from "@/components/reader/assist/parts";
+import { saveLastWord } from "@/components/reader/assist/store";
 import { useAsk } from "@/components/reader/useAsk";
 import { useSpeech } from "@/components/reader/useSpeech";
 
@@ -454,15 +456,30 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
   const [isRead, setIsReadState] = useState(item.isRead);
   const isReadRef = useRef(isRead);
 
+  // The app saves the paragraph; the last word of it that was on screen is kept beside it, in this browser, for the last-read mark.
+  const rememberWord = useCallback(
+    (block: number) => {
+      const el = blockElement(block);
+      const text = blocks[block]?.text;
+      if (!el || text === undefined) return;
+      const word = lastVisibleWord(el, text);
+      if (word !== null) saveLastWord(item.id, { block, word });
+    },
+    [blocks, item.id],
+  );
+  const rememberWordRef = useRef(rememberWord);
+  rememberWordRef.current = rememberWord;
+
   const flush = useCallback(() => {
     if (!resumedRef.current || !hasText || !userScrolled.current || deletingRef.current) return;
     const block = currentBlockRef.current;
+    rememberWord(block);
     const pct = isReadRef.current ? 100 : Math.round(progressRef.current * 100);
     if (block === savedBlockRef.current && pct === savedPctRef.current) return;
     savedBlockRef.current = block;
     savedPctRef.current = pct;
     patchItem({ lastBlock: block, readingProgress: pct }).catch(() => undefined);
-  }, [hasText, patchItem]);
+  }, [hasText, patchItem, rememberWord]);
   const flushRef = useRef(flush);
   flushRef.current = flush;
   const saveTimer = useRef<number | undefined>(undefined);
@@ -543,6 +560,7 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
     const onHide = () => {
       if (!resumedRef.current || !hasText || !userScrolled.current || deletingRef.current) return;
       const block = currentBlockRef.current;
+      rememberWordRef.current(block);
       const pct = isReadRef.current ? 100 : Math.round(progressRef.current * 100);
       if (block === savedBlockRef.current && pct === savedPctRef.current) return;
       savedBlockRef.current = block;
