@@ -1,0 +1,1147 @@
+/*
+ * The reader's look: two inks. The author is ink 1 in a serif; everything Claude adds is ink 2 (cobalt)
+ * in a sans; the app speaks in grey sans. No glass, no shadows, no rounded cards, hairline rules.
+ * Values are the approved still's (still.css). The rest of the app keeps its own look: everything here
+ * is scoped to a page that holds .reader-page, including the menus and toasts that open over it.
+ */
+
+/* ---------- tokens ---------- */
+html:has(.reader-page) {
+  --paper: #141519;
+  --ink1: #e6e4de;
+  --grey: #9c9aa1;
+  --ink2: #9aabff;
+  --rule: color-mix(in srgb, var(--ink1) 15%, transparent);
+  --rule-strong: color-mix(in srgb, var(--ink1) 35%, transparent);
+  --tint8: color-mix(in srgb, var(--ink2) 8%, var(--paper));
+  --tint14: color-mix(in srgb, var(--ink2) 14%, var(--paper));
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ar: "Noto Naskh Arabic", "Geeza Pro", serif;
+  --ar-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
+  --fs: 21px;
+  --lead: 1.85;
+  --lh: calc(var(--fs) * var(--lead));
+  --col: 620px;
+  --gutter: 48px;
+  --lane: 240px;
+
+  /* The app's own tokens, taken over while a reader is open (menus and toasts included). */
+  --background: 228 11% 9%;
+  --foreground: 45 14% 89%;
+  --border: 257 4% 55%;
+  --card: 230 10% 12%;
+  --card-foreground: 45 14% 89%;
+  --card-border: 257 4% 40%;
+  --popover: 230 10% 12%;
+  --popover-foreground: 45 14% 89%;
+  --popover-border: 257 4% 40%;
+  --primary: 45 14% 89%;
+  --primary-foreground: 228 11% 9%;
+  --secondary: 230 10% 15%;
+  --secondary-foreground: 45 14% 89%;
+  --muted: 230 10% 15%;
+  --muted-foreground: 257 4% 62%;
+  --accent: 257 4% 62%;
+  --accent-foreground: 228 11% 9%;
+  --ring: 45 14% 89%;
+  --input: 257 4% 40%;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
+  background: var(--paper);
+}
+html.light:has(.reader-page) {
+  --paper: #f7f6f2;
+  --ink1: #16151a;
+  --grey: #5b5a60;
+  --ink2: #2440c2;
+  --background: 48 24% 96%;
+  --foreground: 252 11% 9%;
+  --border: 250 6% 62%;
+  --card: 50 16% 93%;
+  --card-foreground: 252 11% 9%;
+  --card-border: 250 6% 70%;
+  --popover: 48 24% 96%;
+  --popover-foreground: 252 11% 9%;
+  --popover-border: 250 6% 70%;
+  --primary: 252 11% 9%;
+  --primary-foreground: 48 24% 96%;
+  --secondary: 50 16% 93%;
+  --secondary-foreground: 252 11% 9%;
+  --muted: 50 16% 93%;
+  --muted-foreground: 250 3% 36%;
+  --accent: 250 3% 36%;
+  --accent-foreground: 48 24% 96%;
+  --ring: 252 11% 9%;
+  --input: 250 6% 70%;
+}
+html:has(.reader-page) [class*="rounded-"]:not(.rounded-full) {
+  border-radius: 2px;
+}
+html:has(.reader-page) .glass,
+html:has(.reader-page) .glass-subtle {
+  background: var(--paper);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html:has(.reader-page) :focus-visible {
+  outline-color: var(--ink1);
+}
+
+.reader-page {
+  background: var(--paper);
+  color: var(--ink1);
+  font-family: var(--sans);
+}
+.reader-page ::selection {
+  background: color-mix(in srgb, var(--ink1) 20%, transparent);
+  color: inherit;
+}
+
+/* ---------- reader-bar ---------- */
+.reader-page .reader-bar {
+  height: 48px;
+  gap: 24px;
+  padding: 0 24px;
+  background: var(--paper);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+  font: 400 13px/1 var(--sans);
+  color: var(--grey);
+  direction: ltr;
+}
+.reader-page .reader-bar .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink1);
+}
+.reader-page .reader-bar .bar-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reader-page .reader-bar .bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.reader-page .bar-btn {
+  position: relative;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--grey);
+  white-space: nowrap;
+  font: inherit;
+}
+.reader-page .bar-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader-page .bar-btn.strong {
+  color: var(--ink1);
+  font-weight: 500;
+}
+.reader-page .bar-btn.is-off {
+  color: var(--grey);
+  font-weight: 400;
+}
+.reader-page .bar-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.reader-page .reader-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--rule);
+}
+.reader-page .reader-progress-fill {
+  height: 1px;
+  background: var(--grey);
+}
+@media (max-width: 767px) {
+  .reader-page .reader-bar {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .reader-page .reader-bar .back {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .reader-page .reader-bar .bar-actions {
+    gap: 0;
+  }
+  .reader-page .bar-btn {
+    min-width: 44px;
+    justify-content: center;
+    padding-inline: 8px;
+  }
+}
+
+/* ---------- the page: article-head, matn (column), hashiya (margin lane) ---------- */
+.reader-page .reader-main {
+  margin-inline: auto;
+  width: 100%;
+  max-width: calc(var(--col) + 40px);
+  padding-inline: 20px;
+}
+.reader-page .reader-main.has-lane {
+  max-width: calc(var(--col) + var(--gutter) + var(--lane));
+  padding-inline: 0;
+}
+.reader-page .reader-main.has-lane > :not(.page) {
+  max-width: var(--col);
+}
+.reader-page .reader-main.has-lane.is-rtl > :not(.page) {
+  margin-inline-start: auto;
+}
+.reader-page .page.has-lane {
+  display: grid;
+  grid-template-columns: var(--col) var(--lane);
+  column-gap: var(--gutter);
+}
+.reader-page .hashiya {
+  position: relative;
+  min-width: 0;
+}
+/* A lane item lives in the article right after its paragraph and is placed in the margin lane (the column's end side). */
+.reader-page .lane-item {
+  position: absolute;
+  inset-inline-end: calc(-1 * (var(--lane) + var(--gutter)));
+  width: var(--lane);
+  top: 0;
+}
+.reader-page .lane-item:not([data-placed]) {
+  visibility: hidden;
+}
+.reader-page .matn {
+  position: relative;
+  min-width: 0;
+  font: 400 var(--fs) / var(--lead) var(--serif);
+  font-optical-sizing: auto;
+  color: var(--ink1);
+  /* Not "pretty": it re-balances a paragraph's last lines differently once a glossed word (an inline box) is in them,
+     so a line would move when Claude's help arrives. Plain wrapping breaks the same lines with or without it. */
+  text-wrap: wrap;
+  overflow-wrap: break-word;
+}
+.reader-page .matn-p,
+.reader-page .matn-quote {
+  margin: 0 0 18px;
+}
+.reader-page .matn-quote {
+  font-style: normal;
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--rule-strong);
+}
+.reader-page .matn-li {
+  margin: 0 0 8px;
+}
+.reader-page .matn-ul {
+  margin: 0 0 18px;
+  padding-inline-start: 24px;
+  list-style: disc;
+}
+.reader-page .matn-h2,
+.reader-page .matn-h3 {
+  font: 500 28px/1.2 var(--serif);
+  margin: 48px 0 12px;
+  letter-spacing: -0.01em;
+}
+.reader-page .matn-h3 {
+  font-size: 23px;
+  margin-top: 32px;
+}
+.reader-page .matn.is-ar {
+  --fs: 22px;
+  --lead: 2;
+  font-family: var(--ar);
+  letter-spacing: 0;
+}
+.reader-page .matn.is-ar .matn-h2,
+.reader-page .matn.is-ar .matn-h3 {
+  font-family: var(--ar);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.reader-page .matn-pre {
+  margin: 24px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--ink1) 4%, var(--paper));
+  font: 400 14px/1.6 ui-monospace, "SF Mono", Menlo, monospace;
+  overflow-x: auto;
+}
+.reader-page .matn-figure {
+  margin: 32px 0;
+}
+.reader-page .matn-img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--ink1) 6%, var(--paper));
+}
+.reader-page .matn-caption {
+  margin-top: 8px;
+  font: 400 13px/1.45 var(--sans);
+  color: var(--grey);
+}
+@media (max-width: 767px) {
+  html:has(.reader-page) {
+    --fs: 19px;
+  }
+  .reader-page .matn.is-ar {
+    --fs: 20px;
+  }
+  .reader-page .matn-quote {
+    padding-inline-start: 14px;
+  }
+}
+/* The reading block: no tint box, a hairline rule at the start edge while the voice reads it. */
+.reader-page .reader-block {
+  margin-inline: 0;
+  padding-inline: 0;
+  border-radius: 0;
+}
+.reader-page .reader-block::after {
+  background: color-mix(in srgb, var(--ink1) 7%, transparent);
+  border-radius: 0;
+  inset-inline: -10px;
+}
+.reader-page .reader-block::before {
+  background: var(--ink1);
+  border-radius: 0;
+  inset-inline-start: -10px;
+}
+.reader-page .matn-quote.reader-block {
+  margin: 0 0 18px;
+}
+
+/* article-head */
+.reader-page .article-head {
+  padding-block: 40px 28px;
+}
+.reader-page .article-head .meta {
+  margin: 0;
+  font: 400 13px/1.4 var(--sans);
+  color: var(--grey);
+}
+.reader-page .article-head .meta.is-rtl {
+  text-align: right;
+}
+.reader-page .article-head .head-title {
+  margin: 18px 0 0;
+  font: 500 60px/1.05 var(--serif);
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.reader-page .article-head .head-title.is-ar {
+  font: 600 52px/1.4 var(--ar);
+  letter-spacing: 0;
+}
+.reader-page .article-head .standfirst {
+  margin: 14px 0 0;
+  max-width: var(--col);
+  font: 400 24px/1.4 var(--serif);
+  font-optical-sizing: auto;
+  color: var(--ink1);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.reader-page .article-head .standfirst.is-ar {
+  font: 400 22px/2 var(--ar);
+}
+.reader-page .article-head .head-image {
+  margin-top: 24px;
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--ink1) 6%, var(--paper));
+}
+@media (max-width: 767px) {
+  .reader-page .article-head {
+    padding-block: 24px 20px;
+  }
+  .reader-page .article-head .head-title {
+    font-size: 38px;
+  }
+  .reader-page .article-head .head-title.is-ar {
+    font-size: 36px;
+  }
+}
+
+/* kept passages: the reader's own, so ink 1, never the cobalt of Claude */
+.reader-page .reader-wash {
+  background-color: color-mix(in srgb, var(--ink1) 12%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--ink1);
+  text-decoration-thickness: 1px;
+  border-radius: 0;
+}
+.reader-page .reader-wash:hover {
+  background-color: color-mix(in srgb, var(--ink1) 20%, transparent);
+}
+.reader-page .reader-asked {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--grey);
+  text-decoration-thickness: 1px;
+}
+
+/* ---------- legend ---------- */
+.reader-page .legend {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding-block: 14px 0;
+  min-height: 44px;
+  direction: ltr;
+}
+.reader-page .legend .l-claude {
+  font: 500 14px/1 var(--sans);
+  color: var(--ink2);
+}
+.reader-page .legend .l-author {
+  font: 400 17px/1 var(--serif);
+  color: var(--ink1);
+}
+.reader-page .legend .l-got {
+  font: 400 13px/1 var(--sans);
+  color: var(--grey);
+  min-height: 24px;
+}
+.reader-page .legend .l-got:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- gloss-word, gloss-label (drawn from data-label, so it is never text in the paragraph) ---------- */
+.reader-page .gloss-word {
+  position: relative;
+  display: inline-block;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  vertical-align: baseline;
+  text-decoration: underline dotted var(--ink2);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  user-select: text;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+.reader-page .gloss-word:hover {
+  background: var(--tint8);
+}
+.reader-page .gloss-word:focus-visible {
+  outline: 2px solid var(--ink2);
+  outline-offset: 2px;
+}
+.reader-page .gloss-word.is-open {
+  background: var(--tint14);
+}
+.reader-page .gloss-word::before {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  translate: calc(-50% + var(--dx, 0px)) 0;
+  bottom: calc(100% - 8px);
+  font: 500 11px/1 var(--sans);
+  letter-spacing: 0;
+  color: var(--ink2);
+  white-space: nowrap;
+  pointer-events: none;
+  text-decoration: none;
+  direction: ltr;
+  unicode-bidi: isolate;
+  user-select: none;
+}
+.reader-page .gloss-word.is-marked::before {
+  display: none;
+}
+.reader-page .gloss-word.is-marked:hover::before,
+.reader-page .gloss-word.is-marked.is-tapped::before {
+  display: block;
+}
+/* A gloss Claude could not explain says so, in grey, even when hard words are Marked; a tap tries again. */
+.reader-page .gloss-word.is-failed::before {
+  display: block;
+  color: var(--grey);
+}
+.reader-page .gloss-word.is-loading {
+  cursor: progress;
+}
+.reader-page .gloss-full.is-failed {
+  color: var(--grey);
+}
+.reader-page .gloss-full.is-failed .gf-actions button,
+.reader-page .unfold .retry {
+  color: var(--ink2);
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+
+/* ---------- gloss-full (opens under the line; text below moves down) ---------- */
+.reader-page .gloss-full {
+  display: block;
+  margin: 2px 0 12px;
+  padding: 10px 16px 6px;
+  background: var(--tint8);
+  color: var(--ink2);
+  font: 400 15px/1.55 var(--sans);
+  letter-spacing: 0;
+  text-align: start;
+  outline: none;
+}
+.reader-page .gloss-full .gf-line {
+  display: block;
+  margin: 0;
+  font: inherit;
+}
+.reader-page .gloss-full .gf-line + .gf-line {
+  margin-top: 4px;
+}
+.reader-page .gloss-full b {
+  font-weight: 500;
+}
+.reader-page .gloss-full .gf-actions {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font: 400 12px/1.4 var(--sans);
+  color: var(--grey);
+  unicode-bidi: isolate;
+  direction: ltr;
+  justify-content: flex-start;
+}
+.reader-page .gloss-full.is-rtl .gf-actions {
+  justify-content: flex-end;
+}
+.reader-page .gloss-full .gf-actions button {
+  min-height: 24px;
+  color: var(--grey);
+}
+.reader-page .gloss-full .gf-actions button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader-page .gloss-full .ar-w {
+  font-family: var(--ar-sans);
+  font-size: 17px;
+  font-weight: 500;
+}
+.reader-page .gloss-full .ltr-run {
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+@media (max-width: 767px) {
+  .reader-page .gloss-full .gf-actions button {
+    min-height: 44px;
+  }
+}
+
+/* ---------- notes: note-dot, note (hashiya) ---------- */
+/* The anchor is an empty inline box: it takes no width, so the dot arriving moves no word and no line. */
+.reader-page .note-anchor {
+  position: relative;
+  display: inline;
+}
+.reader-page .note-dot {
+  position: absolute;
+  inset-inline-start: 3px;
+  top: 0.5em;
+  display: block;
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--ink2);
+  transition: transform 120ms;
+  cursor: pointer;
+}
+.reader-page .note-dot::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.reader-page .note-dot:hover {
+  transform: scale(1.4);
+}
+.reader-page .note-dot:focus-visible {
+  outline: 2px solid var(--ink2);
+  outline-offset: 3px;
+}
+.reader-page .note {
+  padding: 4px 8px;
+  margin-inline: -8px;
+  color: var(--ink2);
+  font: 400 13px/1.45 var(--sans);
+  letter-spacing: 0;
+  direction: ltr;
+  text-align: left;
+  outline: none;
+}
+.reader-page .note h2 {
+  margin: 0;
+  font: 600 13px/1.45 var(--sans);
+  color: var(--ink2);
+}
+.reader-page .note p {
+  margin: 0;
+}
+.reader-page .note .note-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 2px;
+  font: 400 12px/1.4 var(--sans);
+  color: var(--grey);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.reader-page .note .note-actions button {
+  min-height: 24px;
+}
+.reader-page .note .note-actions button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader-page .note:hover,
+.reader-page .note:focus-within,
+.reader-page .note.is-hover {
+  background: var(--tint8);
+}
+.reader-page .note:hover .note-actions,
+.reader-page .note:focus-within .note-actions,
+.reader-page .note.is-hover .note-actions {
+  opacity: 1;
+}
+.reader-page .note.in-flow {
+  position: static;
+  margin-inline: 0;
+}
+.reader-page .note-pop {
+  position: fixed;
+  z-index: 40;
+  width: 280px;
+  padding: 6px 8px;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+}
+.reader-page .note-pop .note-actions {
+  opacity: 1;
+}
+
+/* ---------- plain-tag, unfold ---------- */
+.reader-page .plain-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 13px/1.45 var(--sans);
+  color: var(--ink2);
+  direction: ltr;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.reader-page .plain-tag:hover {
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.reader-page .plain-tag:focus-visible {
+  outline: 2px solid var(--ink2);
+  outline-offset: 2px;
+}
+.reader-page .plain-tag svg {
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+.reader-page .plain-tag.inline {
+  position: relative;
+  margin-inline-start: 10px;
+  vertical-align: 0.1em;
+  font-size: 12px;
+  line-height: 1;
+}
+.reader-page .plain-tag.inline::after {
+  content: "";
+  position: absolute;
+  inset: -16px -8px;
+}
+.reader-page .unfold {
+  position: relative;
+  margin: 0 0 14px;
+  margin-inline: 24px 0;
+  padding: 10px 16px 8px;
+  background: var(--tint8);
+  border-inline-start: 2px solid var(--ink2);
+  color: var(--ink2);
+  font: 400 15px/1.6 var(--sans);
+  letter-spacing: 0;
+  text-align: start;
+}
+.reader-page .unfold p {
+  margin: 0;
+  font: inherit;
+}
+.reader-page .unfold b {
+  font-weight: 500;
+}
+.reader-page .unfold .ps {
+  padding-block: 1px;
+  transition: background-color 120ms;
+}
+.reader-page .unfold .ps:hover,
+.reader-page .unfold .ps:focus-visible {
+  background: var(--tint14);
+  outline: none;
+}
+.reader-page .unfold .fold {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: 2px;
+  font: 400 12px/1.4 var(--sans);
+  color: var(--grey);
+}
+.reader-page .unfold .fold:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader-page .src.is-lit {
+  background: var(--tint14);
+}
+.reader-page .unfold.ar {
+  font-family: var(--ar-sans);
+  font-size: 16px;
+  line-height: 1.9;
+  margin-inline: 0;
+}
+.reader-page .unfold .skel {
+  display: block;
+  height: 10px;
+  margin: 8px 0 12px;
+  background: color-mix(in srgb, var(--grey) 28%, transparent);
+}
+.reader-page .unfold .skel.s2 {
+  width: 62%;
+}
+.reader-page .unfold .retry {
+  color: var(--ink2);
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+@media (max-width: 767px) {
+  .reader-page .unfold {
+    margin-inline: 0;
+  }
+  .reader-page .unfold .fold {
+    min-height: 44px;
+  }
+}
+
+/* ---------- recap ---------- */
+.reader-page .recap {
+  margin: 24px 0;
+  padding: 2px 0;
+  padding-inline: 16px 0;
+  border-inline-start: 2px solid var(--ink2);
+  transition: opacity 200ms;
+}
+.reader-page .recap.is-leaving {
+  opacity: 0;
+}
+.reader-page .recap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font: 400 12px/1.5 var(--sans);
+  color: var(--grey);
+}
+.reader-page .recap-head button {
+  min-height: 24px;
+  color: var(--grey);
+}
+.reader-page .recap-head button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader-page .recap p {
+  margin: 2px 0 0;
+  font: 400 15px/1.5 var(--sans);
+  color: var(--ink2);
+}
+.reader-page .recap p b {
+  font-weight: 500;
+}
+.reader-page .recap a {
+  color: var(--ink2);
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+.reader-page .recap a:hover {
+  background: var(--tint8);
+}
+@media (max-width: 767px) {
+  .reader-page .recap {
+    margin-block: 16px;
+  }
+  .reader-page .recap-head {
+    min-height: 44px;
+    align-items: center;
+  }
+  .reader-page .recap-head button {
+    min-height: 44px;
+    padding-inline: 8px;
+    margin-inline-end: -8px;
+  }
+}
+
+/* ---------- last-read ---------- */
+.reader-page .last-read {
+  position: relative;
+  background: var(--tint14);
+}
+.reader-page .last-read::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -3px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink2);
+}
+
+/* ---------- tashkeel: the vowelled word in ink 2 underneath, the same word unmarked in ink 1 on top.
+   The vowelled copy is drawn from data-v, so it is never text in the paragraph; only the bands where marks sit show. ---------- */
+.reader-page .tashkeel {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+.reader-page .tashkeel::before,
+.reader-page .tashkeel::after {
+  content: attr(data-v);
+  position: absolute;
+  inset: 0;
+  color: var(--ink2);
+  user-select: none;
+  pointer-events: none;
+  z-index: -1;
+}
+.reader-page .tashkeel::before {
+  clip-path: inset(0 0 66% 0);
+}
+.reader-page .tashkeel::after {
+  clip-path: inset(78% 0 0 0);
+}
+
+/* ---------- assist-menu ---------- */
+.reader-page .assist-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.reader-page .assist-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  inset-inline-end: -44px;
+  width: 360px;
+  padding: 14px 16px 6px;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  color: var(--ink1);
+  font: 400 14px/1.4 var(--sans);
+  direction: ltr;
+  text-align: left;
+  white-space: normal;
+}
+.reader-page .assist-menu .am-legend {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.reader-page .assist-menu .am-legend .l-claude {
+  font: 500 14px/1 var(--sans);
+  color: var(--ink2);
+}
+.reader-page .assist-menu .am-legend .l-author {
+  font: 400 17px/1 var(--serif);
+  color: var(--ink1);
+}
+.reader-page .assist-menu .am-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--rule);
+}
+.reader-page .assist-menu .am-row:last-child {
+  border-bottom: 0;
+}
+.reader-page .assist-menu .am-row .am-name {
+  font-weight: 500;
+}
+.reader-page .assist-menu .am-row.master .am-name {
+  font-size: 15px;
+}
+.reader-page .seg {
+  display: inline-flex;
+  border: 1px solid var(--rule-strong);
+}
+.reader-page .seg button {
+  min-height: 32px;
+  padding-inline: 12px;
+  font: 400 13px/1 var(--sans);
+  color: var(--grey);
+  white-space: nowrap;
+}
+.reader-page .seg button + button {
+  border-inline-start: 1px solid var(--rule-strong);
+}
+.reader-page .seg button[aria-checked="true"] {
+  background: var(--ink1);
+  color: var(--paper);
+  font-weight: 500;
+}
+.reader-page .seg button:not([aria-checked="true"]):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader-page .assist-menu .am-note {
+  margin: 0;
+  padding: 12px 0 10px;
+  font: 400 14px/1.45 var(--sans);
+  color: var(--grey);
+}
+@media (max-width: 767px) {
+  .reader-page .assist-wrap {
+    position: static;
+  }
+  .reader-page .assist-menu {
+    position: fixed;
+    inset-inline: 8px;
+    top: 52px;
+    width: auto;
+  }
+  .reader-page .seg button {
+    min-height: 44px;
+  }
+}
+
+/* ---------- toast ---------- */
+.reader-page .toast-wrap {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.reader-page .toast-wrap .toast {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 44px;
+  padding: 8px 16px;
+  background: var(--ink1);
+  color: var(--paper);
+  font: 400 13px/1.3 var(--sans);
+}
+.reader-page .toast-wrap .toast button {
+  min-height: 28px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--paper);
+}
+
+/* ---------- sheet (phone note) ---------- */
+.reader-page .assist-sheet {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 45;
+  max-height: 50%;
+  padding: 0 20px 14px;
+  background: var(--tint8);
+  border-top: 1px solid var(--rule-strong);
+  color: var(--ink2);
+  animation: assist-sheet 300ms ease-out;
+}
+.reader-page .assist-sheet .handle {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 0;
+  background: var(--rule-strong);
+  border-radius: 2px;
+}
+.reader-page .assist-sheet .sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.reader-page .assist-sheet h2 {
+  margin: 0;
+  font: 600 15px/1.3 var(--sans);
+  color: var(--ink2);
+}
+.reader-page .assist-sheet .close {
+  min-height: 44px;
+  min-width: 44px;
+  margin-inline-end: -12px;
+  padding-inline: 12px;
+  font: 400 13px/1 var(--sans);
+  color: var(--grey);
+}
+.reader-page .assist-sheet p {
+  margin: 0;
+  font: 400 14px/1.5 var(--sans);
+}
+.reader-page .assist-sheet .sheet-actions {
+  display: flex;
+  gap: 0;
+  margin-top: 4px;
+  font: 400 13px/1 var(--sans);
+  color: var(--grey);
+}
+.reader-page .assist-sheet .sheet-actions button {
+  min-height: 44px;
+  padding-inline: 0 18px;
+  color: var(--grey);
+}
+@keyframes assist-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* ---------- the rest of the reader: speaking paragraph, Kept / Connected / Ask panel, mini player, selection tools, end ----------
+   Paper and ink grounds, hairline rules, Plex Sans chrome, ink 1 for the app, square corners, no glass or shadows.
+   The only cobalt is Claude's: Ask's answers. These open in portals as well, so they are scoped to the page's html, not to .reader-page. */
+.reader-page .reader-block {
+  border-radius: 0;
+}
+.reader-page .reader-block::before {
+  background: var(--ink1);
+  border-radius: 0;
+}
+.reader-page .reader-block::after {
+  background: color-mix(in srgb, var(--ink1) 8%, transparent);
+  border-radius: 0;
+}
+html:has(.reader-page) .reader-kept-rule {
+  border-inline-start: 1px solid var(--rule-strong);
+}
+html:has(.reader-page) [data-testid="panel-reader-desktop"] {
+  background: var(--paper);
+  border-left: 1px solid var(--rule);
+}
+html:has(.reader-page) [data-testid="panel-reader"] {
+  font-family: var(--sans);
+  color: var(--ink1);
+}
+html:has(.reader-page) [data-testid="panel-reader"] [role="tab"] {
+  font: 400 13px/1 var(--sans);
+  color: var(--grey);
+  border-bottom-width: 1px;
+  border-color: transparent;
+}
+html:has(.reader-page) [data-testid="panel-reader"] [role="tab"][data-state="active"] {
+  color: var(--ink1);
+  font-weight: 500;
+  border-bottom-color: var(--ink1);
+}
+html:has(.reader-page) [data-testid="panel-reader"] h2,
+html:has(.reader-page) [data-testid="panel-reader"] h3 {
+  font-family: var(--sans);
+  color: var(--ink1);
+}
+html:has(.reader-page) [data-testid="panel-reader"] .border-border\/30,
+html:has(.reader-page) [data-testid="panel-reader"] .border-border\/40 {
+  border-color: var(--rule);
+}
+html:has(.reader-page) .ask-question {
+  background: transparent;
+  border: 1px solid var(--rule-strong);
+  color: var(--ink1);
+}
+/* Ask's answers are Claude's: ink 2 in the sans, on the 8 % ground with a 2 px rule on the start edge, like the unfold. */
+html:has(.reader-page) .ask-answer {
+  max-width: none;
+  padding: 10px 16px;
+  background: var(--tint8);
+  border-inline-start: 2px solid var(--ink2);
+  color: var(--ink2);
+  font: 400 15px/1.6 var(--sans);
+  letter-spacing: 0;
+}
+html:has(.reader-page) .ask-answer[dir="rtl"] {
+  font: 400 16px/1.9 var(--ar-sans);
+}
+html:has(.reader-page) .ask-answer * {
+  font-family: inherit;
+}
+html:has(.reader-page) [data-testid="player-mini"] [role="group"],
+html:has(.reader-page) [data-testid="player-mini"] button.bg-popover,
+html:has(.reader-page) .selection-bar {
+  background: var(--paper);
+  border-color: var(--rule-strong);
+  box-shadow: none;
+}
+html:has(.reader-page) [data-testid="panel-reader"] button[type="submit"] {
+  border-radius: 2px;
+}
+
+/* ---------- items appear without moving any line ---------- */
+.reader-page .assist-in {
+  animation: assist-in 200ms ease-out;
+}
+@keyframes assist-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-page .assist-in,
+.reader-page .assist-sheet {
+    animation: none;
+  }
+  .reader-page .recap,
+.reader-page .gloss-word,
+.reader-page .note-dot,
+.reader-page .note .note-actions {
+    transition: none;
+  }
+}

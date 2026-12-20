@@ -280,7 +280,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
 
       <ScrollArea className="flex-1 min-h-0">
         <TabsContent value="kept" className="mt-0 p-4" data-testid="panel-kept">
-          <h2 className="font-serif text-xl mb-4">{STRINGS.keptHeading}</h2>
+          <h2 className="font-sans text-[15px] font-semibold mb-4">{STRINGS.keptHeading}</h2>
           {sorted.length === 0 ? (
             <p className="text-sm text-muted-foreground" data-testid="text-kept-empty">
               {STRINGS.keptEmpty}
@@ -322,7 +322,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
         </TabsContent>
 
         <TabsContent value="connected" className="mt-0 p-4" data-testid="panel-connected">
-          <h2 className="font-serif text-xl mb-4">{STRINGS.connectedHeading}</h2>
+          <h2 className="font-sans text-[15px] font-semibold mb-4">{STRINGS.connectedHeading}</h2>
           {connected.length === 0 ? (
             <p className="text-sm text-muted-foreground" data-testid="text-connected-empty">
               {STRINGS.connectedEmpty}
@@ -421,7 +421,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
             <div className="mb-3 min-h-0 overflow-y-auto" data-testid="area-ask-start">
               {summaryShown && (
                 <section className="mb-5">
-                  <h2 className="font-serif text-xl mb-1.5">{STRINGS.inShort}</h2>
+                  <h2 className="font-sans text-[15px] font-semibold mb-1.5">{STRINGS.inShort}</h2>
                   <p dir="auto" className="text-sm text-muted-foreground leading-relaxed line-clamp-3" data-testid="text-reader-summary">
                     {item.summary}
                   </p>
@@ -540,7 +540,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
                 type={ask.busy ? "button" : "submit"}
                 variant={ask.busy || canSend ? "default" : "ghost"}
                 size="icon"
-                className={`shrink-0 rounded-full [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${
+                className={`shrink-0 rounded-md [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${
                   ask.busy || canSend ? "" : "bg-muted text-muted-foreground disabled:opacity-100"
                 }`}
                 disabled={ask.busy ? false : !canSend}
@@ -657,7 +657,7 @@ function AskTurnView({
       data-testid={`ask-turn-${index}`}
     >
       <div className="flex justify-end">
-        <div className="w-fit max-w-[85%] space-y-1.5 rounded-2xl bg-secondary px-4 py-2.5 text-secondary-foreground">
+        <div className="ask-question w-fit max-w-[85%] space-y-1.5 rounded-2xl bg-secondary px-4 py-2.5 text-secondary-foreground">
           {turn.passage && (
             <p
               dir="auto"
@@ -693,7 +693,7 @@ function AskTurnView({
           // a line with an Arabic title stays left to right (and the other way round).
           dir={answerArabic ? "rtl" : "ltr"}
           lang={partLang(shownAnswer)}
-          className={`font-reader max-w-[34rem] space-y-3 ${answerArabic ? "text-[1.1875rem] leading-[1.9]" : "text-lg leading-[1.7]"} ${
+          className={`ask-answer font-reader max-w-[34rem] space-y-3 ${answerArabic ? "text-[1.1875rem] leading-[1.9]" : "text-lg leading-[1.7]"} ${
             replaced ? "opacity-50" : ""
           }`}
           data-testid={`text-ask-answer-${index}`}
@@ -707,7 +707,7 @@ function AskTurnView({
           {[0, 1, 2].map((dot) => (
             <span
               key={dot}
-              className="h-1.5 w-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse"
+              className="h-1.5 w-1.5 rounded-[1px] bg-muted-foreground motion-safe:animate-pulse"
               style={{ animationDelay: `${dot * 200}ms` }}
             />
           ))}

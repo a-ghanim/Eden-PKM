@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "@/components/reader/reader.css";
 import { useLocation, useRoute } from "wouter";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -32,6 +33,7 @@ import {
 } from "@/components/reader/SelectionTools";
 import {
   blockElement,
+  lastVisibleWord,
   bodyWords,
   focusQuietly,
   isArabicItem,
@@ -41,7 +43,6 @@ import {
   listenMinutes,
   paragraphCount,
   paragraphNumber,
-  READER_COLUMN,
   readingMinutes,
   readSelection,
   scrollBlockToThird,
@@ -53,6 +54,9 @@ import {
   type SelectionInfo,
 } from "@/components/reader/lib";
 import { cancelDelete, commitDelete, holdDelete } from "@/components/reader/pendingDelete";
+import { AssistProvider, useAssist } from "@/components/reader/assist/AssistProvider";
+import { AssistToast, Legend, NoteOverlay } from "@/components/reader/assist/parts";
+import { saveLastWord } from "@/components/reader/assist/store";
 import { useAsk } from "@/components/reader/useAsk";
 import { useSpeech } from "@/components/reader/useSpeech";
 
@@ -163,7 +167,28 @@ interface ReaderViewProps {
   isPhone: boolean;
 }
 
+/** Claude's help (glosses, notes, plain words, recap) lives in a provider around the reader proper. */
 function ReaderView({ item, isPhone }: ReaderViewProps) {
+  const blocks = useMemo(() => item.blocks ?? [], [item.blocks]);
+  const wide = useMinWidth(PANEL_MIN_VIEWPORT);
+  // Put the resumed paragraph back where it was once the recap has opened above it.
+  const afterRecap = useRef<(() => void) | null>(null);
+  return (
+    <AssistProvider
+      item={item}
+      blocks={blocks}
+      rtl={isArabicItem(item)}
+      lane={wide && !isPhone}
+      phone={isPhone}
+      onRecapShown={() => afterRecap.current?.()}
+    >
+      <ReaderViewInner item={item} isPhone={isPhone} afterRecap={afterRecap} />
+    </AssistProvider>
+  );
+}
+
+function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afterRecap: React.MutableRefObject<(() => void) | null> }) {
+  const assist = useAssist();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
@@ -214,6 +239,18 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
       html.style.scrollPadding = previous;
     };
   }, []);
+
+  // The bar shows the article's title once the title on the page has scrolled out of sight.
+  const [showTitle, setShowTitle] = useState(false);
+  useEffect(() => {
+    const title = document.querySelector('[data-testid="text-reader-title"]');
+    if (!title) return;
+    const observer = new IntersectionObserver(([entry]) => setShowTitle(!entry.isIntersecting && entry.boundingClientRect.top < 0), {
+      rootMargin: "-48px 0px 0px 0px",
+    });
+    observer.observe(title);
+    return () => observer.disconnect();
+  }, [hasText]);
 
   // The side panel starts under the bar, whatever height the bar has.
   const barRef = useRef<HTMLElement>(null);
@@ -419,15 +456,30 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
   const [isRead, setIsReadState] = useState(item.isRead);
   const isReadRef = useRef(isRead);
 
+  // The app saves the paragraph; the last word of it that was on screen is kept beside it, in this browser, for the last-read mark.
+  const rememberWord = useCallback(
+    (block: number) => {
+      const el = blockElement(block);
+      const text = blocks[block]?.text;
+      if (!el || text === undefined) return;
+      const word = lastVisibleWord(el, text);
+      if (word !== null) saveLastWord(item.id, { block, word });
+    },
+    [blocks, item.id],
+  );
+  const rememberWordRef = useRef(rememberWord);
+  rememberWordRef.current = rememberWord;
+
   const flush = useCallback(() => {
     if (!resumedRef.current || !hasText || !userScrolled.current || deletingRef.current) return;
     const block = currentBlockRef.current;
+    rememberWord(block);
     const pct = isReadRef.current ? 100 : Math.round(progressRef.current * 100);
     if (block === savedBlockRef.current && pct === savedPctRef.current) return;
     savedBlockRef.current = block;
     savedPctRef.current = pct;
     patchItem({ lastBlock: block, readingProgress: pct }).catch(() => undefined);
-  }, [hasText, patchItem]);
+  }, [hasText, patchItem, rememberWord]);
   const flushRef = useRef(flush);
   flushRef.current = flush;
   const saveTimer = useRef<number | undefined>(undefined);
@@ -440,6 +492,15 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
 
   // Resume where the person stopped; silent, no toast. Near the end or already read: top.
   const restY = useRef(0);
+  const dismissCaretRef = useRef(() => {});
+  dismissCaretRef.current = () => assist?.dismissCaret();
+  afterRecap.current = () => {
+    const last = item.lastBlock ?? 0;
+    if (!userScrolled.current && last > 0) {
+      scrollBlockToThird(last, false);
+      restY.current = window.scrollY;
+    }
+  };
   useEffect(() => {
     let alive = true;
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -453,7 +514,10 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
     // Only the page itself moving counts: a key or wheel turn inside the panel, or Tab, moves nothing.
     // Programmatic moves (listening, jumping, starting from the top) mark the place themselves.
     const onScroll = () => {
-      if (Math.abs(window.scrollY - restY.current) > USER_SCROLL_PX) userScrolled.current = true;
+      if (Math.abs(window.scrollY - restY.current) > USER_SCROLL_PX) {
+        userScrolled.current = true;
+        dismissCaretRef.current();
+      }
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     // Fonts arriving late move the text; put the place back if nobody has scrolled yet.
@@ -496,6 +560,7 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
     const onHide = () => {
       if (!resumedRef.current || !hasText || !userScrolled.current || deletingRef.current) return;
       const block = currentBlockRef.current;
+      rememberWordRef.current(block);
       const pct = isReadRef.current ? 100 : Math.round(progressRef.current * 100);
       if (block === savedBlockRef.current && pct === savedPctRef.current) return;
       savedBlockRef.current = block;
@@ -964,6 +1029,7 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
         keptRef={keptRef}
         askRef={askRef}
         listenRef={listenRef}
+        showTitle={showTitle}
         onBack={() => goBack(setLocation)}
         onListen={onListen}
         onToggleKept={() => toggleTab("kept")}
@@ -993,9 +1059,10 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
           initial={reduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           // With the phone sheet open, the end of the article can still be scrolled up above it.
-          className={`${READER_COLUMN} ${sheetMode && panelOpen ? "pb-[calc(50dvh+2.5rem)]" : "pb-40"}`}
+          className={`reader-main${assist?.lane ? " has-lane" : ""}${rtl ? " is-rtl" : ""} ${sheetMode && panelOpen ? "pb-[calc(50dvh+2.5rem)]" : "pb-40"}`}
           data-testid="page-reader"
         >
+          <Legend />
           <ReaderHeader item={item} rtl={rtl} isPhone={isPhone} minutes={minutes} firstParagraph={firstParagraph} />
 
           {hasText ? (
@@ -1136,6 +1203,9 @@ function ReaderView({ item, isPhone }: ReaderViewProps) {
           onClose={closePassage}
         />
       )}
+
+      <NoteOverlay />
+      <AssistToast />
 
       <div className="sr-only" aria-live="polite" data-testid="text-player-live">
         {announcement}

@@ -13,8 +13,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-export type AiKind = "ask" | "chat" | "analyze" | "connect";
-type Kind = AiKind | "register" | "login_fail";
+export type AiKind = "ask" | "chat" | "analyze" | "connect" | "assist" | "plain" | "recap";
+type Kind = AiKind | "feedback" | "register" | "login_fail";
 
 const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   ask: { max: 30, windowMs: HOUR },
@@ -22,12 +22,18 @@ const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   // One each per saved piece: its summary and tags, then its connections.
   analyze: { max: 60, windowMs: DAY },
   connect: { max: 60, windowMs: DAY },
+  // One per article opened (all its assists in one call), then one per paragraph put in plain words, one per recap.
+  assist: { max: 40, windowMs: DAY },
+  plain: { max: 60, windowMs: HOUR },
+  recap: { max: 30, windowMs: DAY },
+  // A reader saying a gloss or note is wrong, or that they know a word. No Claude call, so no site cap.
+  feedback: { max: 200, windowMs: HOUR },
   // Per IP address.
   register: { max: 5, windowMs: HOUR },
   login_fail: { max: 10, windowMs: 15 * MINUTE },
 };
 
-const AI_KINDS: AiKind[] = ["ask", "chat", "analyze", "connect"];
+const AI_KINDS: AiKind[] = ["ask", "chat", "analyze", "connect", "assist", "plain", "recap"];
 /** Claude calls the whole site may make in a day. */
 const AI_DAILY_CAP = 500;
 

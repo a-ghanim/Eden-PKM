@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Copy, Highlighter, PenLine, Sparkles, Trash2 } from "lucide-react";
+import { Copy, Highlighter, PenLine, MessageSquareText, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
@@ -84,19 +84,19 @@ export function SelectionToolbar({ rect, onKeep, onNote, onAsk, onCopy, onClose 
         data-testid="toolbar-selection"
       >
         <Button variant="ghost" size="sm" onClick={onKeep} data-testid="button-selection-keep">
-          <Highlighter className="w-4 h-4 mr-2" />
+          <Highlighter className="w-4 h-4 me-2" />
           {STRINGS.keep}
         </Button>
         <Button variant="ghost" size="sm" onClick={onNote} data-testid="button-selection-note">
-          <PenLine className="w-4 h-4 mr-2" />
+          <PenLine className="w-4 h-4 me-2" />
           {STRINGS.note}
         </Button>
         <Button variant="ghost" size="sm" onClick={onAsk} data-testid="button-selection-ask">
-          <Sparkles className="w-4 h-4 mr-2" />
+          <MessageSquareText className="w-4 h-4 me-2" />
           {STRINGS.ask}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCopy} data-testid="button-selection-copy">
-          <Copy className="w-4 h-4 mr-2" />
+          <Copy className="w-4 h-4 me-2" />
           {STRINGS.copy}
         </Button>
       </PopoverContent>
@@ -129,17 +129,17 @@ export function SelectionBar({ visible, abovePlayer, onKeep, onNote, onAsk }: Se
       }`}
       data-testid="bar-selection"
     >
-      <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-popover border border-popover-border shadow-lg p-1">
-        <Button variant="ghost" className="min-h-11 rounded-full px-4" onPointerDown={hold} onClick={onKeep} data-testid="button-bar-keep">
-          <Highlighter className="w-4 h-4 mr-2" />
+      <div className="selection-bar pointer-events-auto flex items-center gap-1 rounded-md bg-popover border border-popover-border p-1">
+        <Button variant="ghost" className="min-h-11 rounded-md px-4" onPointerDown={hold} onClick={onKeep} data-testid="button-bar-keep">
+          <Highlighter className="w-4 h-4 me-2" />
           {STRINGS.keep}
         </Button>
-        <Button variant="ghost" className="min-h-11 rounded-full px-4" onPointerDown={hold} onClick={onNote} data-testid="button-bar-note">
-          <PenLine className="w-4 h-4 mr-2" />
+        <Button variant="ghost" className="min-h-11 rounded-md px-4" onPointerDown={hold} onClick={onNote} data-testid="button-bar-note">
+          <PenLine className="w-4 h-4 me-2" />
           {STRINGS.note}
         </Button>
-        <Button variant="ghost" className="min-h-11 rounded-full px-4" onPointerDown={hold} onClick={onAsk} data-testid="button-bar-ask">
-          <Sparkles className="w-4 h-4 mr-2" />
+        <Button variant="ghost" className="min-h-11 rounded-md px-4" onPointerDown={hold} onClick={onAsk} data-testid="button-bar-ask">
+          <MessageSquareText className="w-4 h-4 me-2" />
           {STRINGS.ask}
         </Button>
       </div>
@@ -291,15 +291,15 @@ export function PassagePopover({ target, highlight, onModeChange, onSaveNote, on
               )}
               <div className="flex items-center gap-1">
                 <Button variant="ghost" size="sm" onClick={() => onModeChange("note")} data-testid="button-passage-note">
-                  <PenLine className="w-4 h-4 mr-2" />
+                  <PenLine className="w-4 h-4 me-2" />
                   {highlight.note ? STRINGS.editNote : STRINGS.addNote}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => onAsk(highlight)} data-testid="button-passage-ask">
-                  <Sparkles className="w-4 h-4 mr-2" />
+                  <MessageSquareText className="w-4 h-4 me-2" />
                   {STRINGS.ask}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => onRemove(highlight)} data-testid="button-passage-remove">
-                  <Trash2 className="w-4 h-4 mr-2" />
+                  <Trash2 className="w-4 h-4 me-2" />
                   {STRINGS.remove}
                 </Button>
               </div>
