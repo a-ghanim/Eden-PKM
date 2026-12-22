@@ -37,8 +37,8 @@ Live at https://orchard-reader.pages.dev
 ### Setup
 
 ```bash
-git clone https://github.com/a-ghanim/Eden-PKM.git
-cd Eden-PKM
+git clone https://github.com/a-ghanim/orchard.git
+cd orchard
 npm install
 cp .dev.vars.example .dev.vars   # then fill in SESSION_SECRET (and ANTHROPIC_API_KEY)
 npm run dev
