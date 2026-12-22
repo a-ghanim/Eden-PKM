@@ -129,9 +129,10 @@ export function SearchInterface() {
           <Input
             type="search"
             placeholder="Search your knowledge..."
+            aria-label="Search your library"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-12 pr-12 h-12 text-base rounded-xl bg-muted/50 border-border/50 focus:bg-muted/70"
+            className="pl-12 pr-12 h-12 text-base rounded-xl bg-muted/50 focus:bg-muted/70"
             data-testid="input-search"
           />
           {searchQuery && (
@@ -140,6 +141,7 @@ export function SearchInterface() {
               size="icon"
               className="absolute right-2 top-1/2 -translate-y-1/2"
               onClick={() => setSearchQuery("")}
+              aria-label="Clear search"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -159,17 +161,18 @@ export function SearchInterface() {
                 )}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-80 glass border-border/50" align="start">
+            <PopoverContent className="w-80" align="start">
               <div className="space-y-4">
                 <div>
-                  <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
                     <Calendar className="w-3 h-3" />
                     Date
-                  </h4>
+                  </h3>
                   <div className="flex flex-wrap gap-2">
                     {(["all", "today", "week", "month"] as const).map((filter) => (
                       <Button
                         key={filter}
+                        aria-pressed={dateFilter === filter}
                         variant={dateFilter === filter ? "default" : "outline"}
                         size="sm"
                         onClick={() => setDateFilter(filter)}
@@ -182,11 +185,12 @@ export function SearchInterface() {
                 </div>
 
                 <div>
-                  <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Intent</h4>
+                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Intent</h3>
                   <div className="flex flex-wrap gap-2">
                     {(Object.keys(intentLabels) as IntentType[]).map((intent) => (
                       <Button
                         key={intent}
+                        aria-pressed={selectedIntent === intent}
                         variant={selectedIntent === intent ? "default" : "outline"}
                         size="sm"
                         onClick={() => setSelectedIntent(selectedIntent === intent ? null : intent)}
@@ -199,14 +203,15 @@ export function SearchInterface() {
                 </div>
 
                 <div>
-                  <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
                     <Tag className="w-3 h-3" />
                     Tags
-                  </h4>
+                  </h3>
                   <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto scrollbar-thin">
                     {allTags.map((tag) => (
                       <Button
                         key={tag}
+                        aria-pressed={selectedTags.includes(tag)}
                         variant={selectedTags.includes(tag) ? "default" : "outline"}
                         size="sm"
                         onClick={() => handleTagToggle(tag)}
@@ -230,22 +235,26 @@ export function SearchInterface() {
           {selectedIntent && (
             <span className="tag-pill-muted flex items-center gap-1">
               {intentLabels[selectedIntent as IntentType]}
-              <X className="w-3 h-3 cursor-pointer" onClick={() => setSelectedIntent(null)} />
+              <button type="button" className="grid h-6 w-6 -my-1 -mr-1.5 place-items-center rounded-full" onClick={() => setSelectedIntent(null)} aria-label="Remove this filter">
+                <X className="w-3 h-3" />
+              </button>
             </span>
           )}
 
           {selectedTags.map((tag) => (
             <span key={tag} className="tag-pill-muted flex items-center gap-1">
               {tag}
-              <X className="w-3 h-3 cursor-pointer" onClick={() => handleTagToggle(tag)} />
+              <button type="button" className="grid h-6 w-6 -my-1 -mr-1.5 place-items-center rounded-full" onClick={() => handleTagToggle(tag)} aria-label={`Remove the filter ${tag}`}>
+                <X className="w-3 h-3" />
+              </button>
             </span>
           ))}
         </div>
       </div>
 
-      <p className="text-sm text-muted-foreground">
+      <h2 className="text-sm text-muted-foreground" aria-live="polite">
         {filteredItems.length} {filteredItems.length === 1 ? "result" : "results"}
-      </p>
+      </h2>
 
       {filteredItems.length === 0 ? (
         <motion.div

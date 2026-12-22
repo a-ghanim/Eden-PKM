@@ -1,10 +1,12 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
 
 type Theme = "light" | "dark";
 
 interface ThemeContextType {
   theme: Theme;
   toggleTheme: () => void;
+  /** A page that has one look only holds the theme while it is open; the reader's own choice is kept. */
+  holdTheme: (theme: Theme | null) => void;
 }
 
 interface ThemeProviderProps {
@@ -23,10 +25,15 @@ export function ThemeProvider({ children, defaultTheme = "dark" }: ThemeProvider
     return defaultTheme;
   });
 
-  useEffect(() => {
+  const [held, holdTheme] = useState<Theme | null>(null);
+
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.remove("light", "dark");
-    root.classList.add(theme);
+    root.classList.add(held ?? theme);
+  }, [theme, held]);
+
+  useEffect(() => {
     localStorage.setItem("eden-theme", theme);
   }, [theme]);
 
@@ -35,7 +42,7 @@ export function ThemeProvider({ children, defaultTheme = "dark" }: ThemeProvider
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, holdTheme }}>
       {children}
     </ThemeContext.Provider>
   );

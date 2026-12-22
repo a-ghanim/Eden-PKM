@@ -21,7 +21,7 @@ interface FileUploadModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
-const acceptedTypes = ".html,.htm,.pdf,.txt,.md,.doc,.docx";
+const acceptedTypes = ".html,.htm,.pdf,.txt,.md";
 
 export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
   const [files, setFiles] = useState<File[]>([]);
@@ -48,7 +48,7 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
     e.preventDefault();
     setIsDragging(false);
     const droppedFiles = Array.from(e.dataTransfer.files).filter((file) =>
-      /\.(html|htm|pdf|txt|md|doc|docx)$/i.test(file.name)
+      /\.(html|htm|pdf|txt|md)$/i.test(file.name)
     );
     if (droppedFiles.length > 0) {
       setFiles((prev) => [...prev, ...droppedFiles].slice(0, 10));
@@ -96,6 +96,8 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
 
       const decoder = new TextDecoder();
       let buffer = "";
+      let saved = 0;
+      let failure = "";
 
       while (true) {
         const { done, value } = await reader.read();
@@ -111,16 +113,19 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
               const data = JSON.parse(line.slice(6));
               
               if (data.type === "start") {
-                setProgress({ success: 0, failed: 0, total: data.total });
+                setProgress((p) => ({ ...p, total: data.total }));
               } else if (data.type === "item" && data.item) {
                 addItem(data.item);
                 setStreamResults(prev => [...prev, { title: data.item.title, success: true, item: data.item }]);
                 setProgress(data.progress);
-              } else if (data.type === "error" && data.url) {
+              } else if (data.type === "error" && !data.url) {
+                failure = data.message;
+              } else if (data.type === "error") {
                 setStreamResults(prev => [...prev, { title: data.url, success: false, error: data.message }]);
                 setProgress(data.progress);
               } else if (data.type === "complete") {
                 setProgress({ success: data.success, failed: data.failed, total: data.total });
+                saved = data.success;
                 setIsComplete(true);
               }
             } catch {
@@ -132,9 +137,10 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
 
       queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
 
+      if (failure) throw new Error(failure);
       toast({
-        title: "Upload complete",
-        description: `${progress.success} items imported successfully.`,
+        title: saved ? "Upload complete" : "Nothing was saved",
+        description: `${saved} ${saved === 1 ? "item" : "items"} saved.`,
       });
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") {
@@ -172,7 +178,6 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
   const getFileIcon = (fileName: string) => {
     if (/\.pdf$/i.test(fileName)) return <FileText className="w-4 h-4 text-red-400" />;
     if (/\.(html|htm)$/i.test(fileName)) return <FileText className="w-4 h-4 text-orange-400" />;
-    if (/\.(doc|docx)$/i.test(fileName)) return <FileText className="w-4 h-4 text-blue-400" />;
     return <File className="w-4 h-4 text-muted-foreground" />;
   };
 
@@ -182,11 +187,11 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-lg bg-card/95 backdrop-blur-xl border-border/50">
+      <DialogContent className="sm:max-w-lg bg-card">
         <DialogHeader>
           <DialogTitle className="font-serif text-xl">Upload Files</DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            Upload HTML, PDF, TXT, MD, or DOC files to add to your knowledge base.
+            Upload HTML, PDF, TXT or MD files to add to your library.
           </DialogDescription>
         </DialogHeader>
 
@@ -196,10 +201,10 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer block ${
+              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer block has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
                 isDragging
                   ? "border-accent bg-accent/10"
-                  : "border-border/50 hover:border-border hover:bg-muted/30"
+                  : "border-input hover:bg-muted/30"
               }`}
               data-testid="dropzone-file-upload"
             >
@@ -208,7 +213,8 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
                 multiple
                 accept={acceptedTypes}
                 onChange={handleFileSelect}
-                className="hidden"
+                className="sr-only"
+                aria-label="Choose files"
                 data-testid="input-file-upload"
               />
               <Upload className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
@@ -216,7 +222,7 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
                 Drag and drop files here, or click to browse
               </p>
               <p className="text-xs text-muted-foreground">
-                Up to 10 files (HTML, PDF, TXT, MD, DOC)
+                Up to 10 files (HTML, PDF, TXT, MD)
               </p>
             </label>
 
@@ -240,6 +246,7 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
                       size="icon"
                       className="h-6 w-6 shrink-0"
                       onClick={() => removeFile(index)}
+                      aria-label={`Remove ${file.name}`}
                       data-testid={`button-remove-file-${index}`}
                     >
                       <X className="w-3 h-3" />
@@ -257,7 +264,7 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
                   </span>
                   <span className="text-muted-foreground">{Math.round(progressPercent)}%</span>
                 </div>
-                <Progress value={progressPercent} className="h-2" />
+                <Progress aria-label="Import progress" value={progressPercent} className="h-2" />
                 
                 {streamResults.length > 0 && (
                   <div className="max-h-40 overflow-y-auto space-y-1">
@@ -267,7 +274,7 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
                         initial={{ opacity: 0, y: -5 }}
                         animate={{ opacity: 1, y: 0 }}
                         className={`flex items-center gap-2 text-xs p-2 rounded-lg ${
-                          result.success ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"
+                          result.success ? "bg-green-500/10 text-emerald-800 dark:text-emerald-300" : "bg-red-500/10 text-destructive-text"
                         }`}
                       >
                         {result.success ? (
@@ -296,7 +303,7 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
               <Button
                 type="submit"
                 disabled={files.length === 0 || isLoading}
-                className="flex-1 bg-accent hover:bg-accent/90"
+                className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90"
                 data-testid="button-upload-submit"
               >
                 {isLoading ? (
@@ -312,23 +319,23 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
           </form>
         ) : (
           <div className="space-y-4">
-            <div className="flex items-center gap-4 p-4 rounded-xl bg-muted/30">
+            <div role="status" className="flex items-center gap-4 p-4 rounded-xl bg-muted/30">
               <div className="text-center flex-1">
-                <div className="text-2xl font-serif text-green-500">
+                <div className="text-2xl font-serif text-emerald-800 dark:text-emerald-300">
                   {progress.success}
                 </div>
                 <div className="text-xs text-muted-foreground">Imported</div>
               </div>
               <div className="w-px h-10 bg-border/50" />
               <div className="text-center flex-1">
-                <div className="text-2xl font-serif text-red-500">
+                <div className="text-2xl font-serif text-destructive-text">
                   {progress.failed}
                 </div>
                 <div className="text-xs text-muted-foreground">Failed</div>
               </div>
             </div>
 
-            <div className="max-h-60 overflow-y-auto space-y-2">
+            <div className="max-h-60 overflow-y-auto space-y-2" tabIndex={0} role="group" aria-label="Results">
               {streamResults.map((result, i) => (
                 <motion.div
                   key={i}
@@ -342,14 +349,14 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
                   }`}
                 >
                   {result.success ? (
-                    <CheckCircle className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-emerald-800 dark:text-emerald-300 mt-0.5 shrink-0" />
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
+                    <AlertCircle className="w-4 h-4 text-destructive-text mt-0.5 shrink-0" />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="text-sm truncate">{result.title}</p>
                     {result.error && (
-                      <p className="text-xs text-red-400 mt-0.5">{result.error}</p>
+                      <p className="text-xs text-destructive-text mt-0.5">{result.error}</p>
                     )}
                   </div>
                 </motion.div>
@@ -367,7 +374,7 @@ export function FileUploadModal({ open, onOpenChange }: FileUploadModalProps) {
               </Button>
               <Button
                 onClick={handleClose}
-                className="flex-1 rounded-xl bg-accent hover:bg-accent/90"
+                className="flex-1 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90"
                 data-testid="button-upload-done"
               >
                 Done

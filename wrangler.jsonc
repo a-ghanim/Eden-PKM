@@ -30,6 +30,7 @@
   ],
   "observability": { "enabled": true },
   "send_metrics": false
-  // Secret, set with `wrangler secret put`: SESSION_SECRET. Local dev has no federated token,
+  // Secrets, set with `wrangler secret put`: SESSION_SECRET, and GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET,
+  // without which "Continue with Google" stays hidden. Local dev has no federated token,
   // so `wrangler dev` reads ANTHROPIC_API_KEY from .dev.vars instead.
 }

@@ -10,6 +10,7 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon"
       onClick={toggleTheme}
+      aria-label={theme === "light" ? "Use dark mode" : "Use light mode"}
       data-testid="button-theme-toggle"
     >
       {theme === "light" ? (

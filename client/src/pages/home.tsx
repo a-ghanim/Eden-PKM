@@ -5,10 +5,15 @@ import { Button } from "@/components/ui/button";
 import { useEden } from "@/lib/store";
 import { SavedItemCard } from "@/components/SavedItemCard";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 export default function HomePage() {
-  const { items, setIsCapturing, setIsChatOpen } = useEden();
+  const { items, setIsCapturing, setIsChatOpen, setSelectedTags } = useEden();
+  const [, setLocation] = useLocation();
+  const openTag = (tag: string) => {
+    setSelectedTags([tag]);
+    setLocation("/search");
+  };
 
   const tagBasedSections = useMemo(() => {
     const tagCounts: Record<string, typeof items> = {};
@@ -60,7 +65,7 @@ export default function HomePage() {
             <Button 
               size="lg" 
               onClick={() => setIsCapturing(true)} 
-              className="h-12 px-6 rounded-xl bg-accent hover:bg-accent/90"
+              className="h-12 px-6 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90"
               data-testid="button-empty-capture"
             >
               <Plus className="w-5 h-5 mr-2" />
@@ -83,6 +88,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <h1 className="sr-only">Your library</h1>
       <div className="p-4 md:p-6 space-y-8">
         {topPicks.length > 0 && (
           <motion.section
@@ -96,6 +102,7 @@ export default function HomePage() {
                 {tagBasedSections.slice(0, 3).map(([tag]) => (
                   <button
                     key={tag}
+                    onClick={() => openTag(tag)}
                     className="px-3 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
                   >
                     {tag}
@@ -124,7 +131,7 @@ export default function HomePage() {
                 <span className="text-xs text-muted-foreground">·</span>
                 <span className="text-xs text-muted-foreground">{tagItems.length}</span>
               </div>
-              <Button variant="ghost" size="sm" className="text-muted-foreground h-7 px-2">
+              <Button variant="ghost" size="sm" className="text-muted-foreground h-7 px-2" onClick={() => openTag(tag)} aria-label={`See all in ${tag}`}>
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
@@ -155,11 +162,11 @@ export default function HomePage() {
               <span className="text-xs text-muted-foreground">·</span>
               <span className="text-xs text-muted-foreground">{recentItems.length}</span>
             </div>
-            <Link href="/search">
-              <Button variant="ghost" size="sm" className="text-muted-foreground h-7 px-2">
+            <Button asChild variant="ghost" size="sm" className="text-muted-foreground h-7 px-2">
+              <Link href="/search">
                 View all <ChevronRight className="w-4 h-4" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {recentItems.map((item) => (

@@ -110,7 +110,7 @@ export const ReaderTopBar = forwardRef<HTMLElement, ReaderTopBarProps>(function 
   const listenAria = noVoiceLabel
     ? noVoiceLabel
     : speechStatus === "idle"
-      ? `${STRINGS.listen}, ${listenMinutes} minutes`
+      ? `${STRINGS.listen} · ${listenMinutes} min`
       : listenLabel;
 
   return (

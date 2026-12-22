@@ -7,10 +7,10 @@
 
 /* ---------- tokens ---------- */
 html:has(.reader-page) {
-  --paper: #141519;
-  --ink1: #e6e4de;
-  --grey: #9c9aa1;
-  --ink2: #9aabff;
+  --paper: #191919;
+  --ink1: #efefef;
+  --grey: #a6a6a6;
+  --ink2: #a3b2ff;
   --rule: color-mix(in srgb, var(--ink1) 15%, transparent);
   --rule-strong: color-mix(in srgb, var(--ink1) 35%, transparent);
   --tint8: color-mix(in srgb, var(--ink2) 8%, var(--paper));
@@ -27,25 +27,25 @@ html:has(.reader-page) {
   --lane: 240px;
 
   /* The app's own tokens, taken over while a reader is open (menus and toasts included). */
-  --background: 228 11% 9%;
-  --foreground: 45 14% 89%;
-  --border: 257 4% 55%;
-  --card: 230 10% 12%;
-  --card-foreground: 45 14% 89%;
-  --card-border: 257 4% 40%;
-  --popover: 230 10% 12%;
-  --popover-foreground: 45 14% 89%;
-  --popover-border: 257 4% 40%;
-  --primary: 45 14% 89%;
-  --primary-foreground: 228 11% 9%;
-  --secondary: 230 10% 15%;
-  --secondary-foreground: 45 14% 89%;
-  --muted: 230 10% 15%;
-  --muted-foreground: 257 4% 62%;
-  --accent: 257 4% 62%;
-  --accent-foreground: 228 11% 9%;
-  --ring: 45 14% 89%;
-  --input: 257 4% 40%;
+  --background: 0 0% 10%;
+  --foreground: 0 0% 94%;
+  --border: 0 0% 55%;
+  --card: 0 0% 12%;
+  --card-foreground: 0 0% 94%;
+  --card-border: 0 0% 45%;
+  --popover: 0 0% 12%;
+  --popover-foreground: 0 0% 94%;
+  --popover-border: 0 0% 45%;
+  --primary: 0 0% 94%;
+  --primary-foreground: 0 0% 10%;
+  --secondary: 0 0% 19%;
+  --secondary-foreground: 0 0% 94%;
+  --muted: 0 0% 19%;
+  --muted-foreground: 0 0% 66%;
+  --accent: 0 0% 66%;
+  --accent-foreground: 0 0% 10%;
+  --ring: 0 0% 94%;
+  --input: 0 0% 45%;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-serif: "Newsreader", Georgia, serif;
   --shadow-2xs: none;
@@ -216,7 +216,9 @@ html:has(.reader-page) :focus-visible {
   grid-template-columns: var(--col) var(--lane);
   column-gap: var(--gutter);
 }
+/* An empty track that only holds the lane's width. It comes after the notes, so it must let presses through to them. */
 .reader-page .hashiya {
+  pointer-events: none;
   position: relative;
   min-width: 0;
 }
@@ -393,15 +395,16 @@ html:has(.reader-page) :focus-visible {
   }
 }
 
-/* kept passages: the reader's own, so ink 1, never the cobalt of Claude */
-.reader-page .reader-wash {
+/* kept passages: the reader's own, so ink 1, never the cobalt of Claude. `html` lifts this over the app's yellow
+   (.light .reader-wash in index.css), which won in the light theme. */
+html .reader-page .reader-wash {
   background-color: color-mix(in srgb, var(--ink1) 12%, transparent);
   text-decoration: underline;
   text-decoration-color: var(--ink1);
   text-decoration-thickness: 1px;
   border-radius: 0;
 }
-.reader-page .reader-wash:hover {
+html .reader-page .reader-wash:hover {
   background-color: color-mix(in srgb, var(--ink1) 20%, transparent);
 }
 .reader-page .reader-asked {
@@ -570,9 +573,10 @@ html:has(.reader-page) :focus-visible {
   display: inline;
 }
 .reader-page .note-dot {
+  /* Over the end of the name, like a footnote mark, clear of the next letter. */
   position: absolute;
-  inset-inline-start: 3px;
-  top: 0.5em;
+  inset-inline-start: -5px;
+  top: -0.12em;
   display: block;
   width: 5px;
   height: 5px;
@@ -581,6 +585,16 @@ html:has(.reader-page) :focus-visible {
   background: var(--ink2);
   transition: transform 120ms;
   cursor: pointer;
+}
+/* In Arabic a dot over the last letter would read as part of the letter, so there it follows the word. */
+.reader-page [dir="rtl"] .note-dot {
+  inset-inline-start: 3px;
+  top: 0.5em;
+}
+/* The same where the paragraph works out its own direction (dir="auto"). */
+.reader-page .note-dot:dir(rtl) {
+  inset-inline-start: 3px;
+  top: 0.5em;
 }
 .reader-page .note-dot::after {
   content: "";
@@ -604,7 +618,7 @@ html:has(.reader-page) :focus-visible {
   text-align: left;
   outline: none;
 }
-.reader-page .note h2 {
+.reader-page .note .note-title {
   margin: 0;
   font: 600 13px/1.45 var(--sans);
   color: var(--ink2);
@@ -716,7 +730,10 @@ html:has(.reader-page) :focus-visible {
 .reader-page .unfold .ps:hover,
 .reader-page .unfold .ps:focus-visible {
   background: var(--tint14);
-  outline: none;
+}
+.reader-page .unfold .ps:focus-visible {
+  outline: 2px solid var(--ink2);
+  outline-offset: 1px;
 }
 .reader-page .unfold .fold {
   display: inline-flex;

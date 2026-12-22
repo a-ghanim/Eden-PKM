@@ -1,327 +1,362 @@
-import { motion } from "framer-motion";
-import { ArrowRight, Sparkles, Network, Brain, Zap, Layers, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import heroImage from "@/assets/hero.jpg";
-import {
-  CaptureIllustration,
-  AIAnalysisIllustration,
-  ConnectionsIllustration,
-  CollectionsIllustration,
-  SearchIllustration,
-  KnowledgeGraphIllustration,
-} from "@/components/bento-illustrations";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import "@/components/reader/reader.css";
+import "@/components/front/front.css";
+import { DemoAssist, usePutBack } from "@/components/front/DemoAssist";
+import { FrontBar } from "@/components/front/FrontBar";
+import { Stack } from "@/components/front/stack/Stack";
+import { InkKey, Noted, Specimen, useInked } from "@/components/front/Specimen";
+import { ASKS, LAST_WORD, SHELF, PLATO_KEPT, PLATO_LATER } from "@/components/front/content";
+import { SAMPLE_ASSISTS, SAMPLE_PLAIN, SILENCE, STORY } from "@shared/sample";
+import { ReaderArticle } from "@/components/reader/ReaderArticle";
+import { minutesForWords } from "@/components/reader/lib";
+import { useAssist } from "@/components/reader/assist/AssistProvider";
+import { useSpeech } from "@/components/reader/useSpeech";
+import { useTheme } from "@/components/ThemeProvider";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-interface LandingPageProps {
-  onSignIn?: () => void;
+const GLOSS = "g:1:specific";
+const NOTE = "n:0:Theuth;";
+const DENSE = 2;
+const NO_HIGHLIGHTS: never[] = [];
+
+function useWide(px: number): boolean {
+  const [wide, setWide] = useState(() => window.innerWidth >= px);
+  useEffect(() => {
+    const query = window.matchMedia(`(min-width: ${px}px)`);
+    const read = () => setWide(query.matches);
+    read();
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, [px]);
+  return wide;
 }
 
-export default function LandingPage({ onSignIn }: LandingPageProps) {
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Brings what a button changed into view, only when it is out of view. */
+function show(el: Element | null) {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  if (r.top < 80 || r.bottom > window.innerHeight - 80) el.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
+}
+
+/** The four things to try, beside the text they work on. A second press puts each one back. */
+function TryList({ kept, onKeep }: { kept: boolean; onKeep: () => void }) {
+  const a = useAssist()!;
+  const putBack = usePutBack();
+  // Pressing outside an open note closes it before the click arrives, so what was open is remembered from the press.
+  const openAtPress = useRef(false);
+  const root = () => document.getElementById("try");
+  const byAnn = (key: string) => root()?.querySelector<HTMLElement>(`[data-ann="${key}"]`) ?? null;
+  const glossGone = !a.annotations.get(1)?.some((x) => x.key === GLOSS);
+  const noteGone = !a.annotations.get(0)?.some((x) => x.key === NOTE);
+  const rows = [
+    {
+      label: "Explain a hard word",
+      on: a.openGloss?.key === GLOSS,
+      gone: glossGone,
+      run: () => {
+        const el = byAnn(GLOSS);
+        show(el);
+        el?.click();
+      },
+    },
+    {
+      label: "Say who someone is",
+      on: a.litNote === NOTE || a.openNote?.key === NOTE,
+      gone: noteGone,
+      run: () => {
+        const el = byAnn(NOTE);
+        const wasOpen = openAtPress.current;
+        openAtPress.current = false;
+        if (!el || (wasOpen && !a.lane)) return a.setOpenNote(null);
+        if (a.lane) {
+          show(el);
+          el.click();
+          return;
+        }
+        // A scroll closes the note, and on a phone it covers the lower half: bring the word up first, then open it.
+        const r = el.getBoundingClientRect();
+        if (r.top < 80 || r.bottom > window.innerHeight * 0.55) window.scrollBy({ top: r.top - 140, behavior: "instant" });
+        window.setTimeout(() => el.click(), 80);
+      },
+    },
+    {
+      label: "Put a paragraph in plain words",
+      on: Boolean(a.plain[DENSE]?.open),
+      gone: false,
+      run: () => {
+        a.togglePlain(DENSE);
+        window.setTimeout(() => show(document.getElementById(`unfold-${DENSE}`)), 30);
+      },
+    },
+    {
+      label: "Keep a line",
+      on: kept,
+      gone: false,
+      run: () => {
+        onKeep();
+        window.setTimeout(() => show(root()?.querySelector(".reader-wash") ?? null), 30);
+      },
+    },
+  ];
   return (
-    <div className="min-h-screen bg-background">
-      {/* Hero Section - Full Page with Retro Art */}
-      <section className="relative min-h-screen flex items-center overflow-hidden">
-        {/* Background Image with Dark Wash */}
-        <div 
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{
-            backgroundImage: `url(${heroImage})`,
-          }}
+    <ul className="try-list">
+      {rows.map((row) => (
+        <li key={row.label}>
+          <button type="button" aria-pressed={row.on} onPointerDown={() => (openAtPress.current = a.openNote?.key === NOTE)} onClick={row.gone ? putBack : row.run}>
+            {row.gone ? "Put it back" : row.label}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PlatoReader({ kept, setKept, onSignUp }: { kept: boolean; setKept: (kept: boolean) => void; onSignUp: () => void }) {
+  const a = useAssist()!;
+  return (
+    <div className="desk">
+      <div className="desk-rail">
+        <h2>Help stays beside the text.</h2>
+        <p>This is the reader itself. Press an underlined word or a dot, or start here.</p>
+        <TryList kept={kept} onKeep={() => setKept(!kept)} />
+      </div>
+      <div className="desk-text">
+        <div className="piece">
+          <h3>Phaedrus</h3>
+          <p>Plato, translated by Benjamin Jowett</p>
+        </div>
+        <ReaderArticle
+          blocks={STORY}
+          highlights={kept ? [PLATO_KEPT] : NO_HIGHLIGHTS}
+          rtl={false}
+          lang="en"
+          speaking={null}
+          flashId={null}
+          asked={NO_HIGHLIGHTS}
+          onMarkOpen={() => a.showToast("In your account this line is kept.", { label: "Remove", run: () => setKept(false) })}
         />
-        {/* Dark gradient overlay for text readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/50" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
+        <p className="after-text">
+          Your own articles get the same help.{" "}
+          <button type="button" className="front-link" onClick={onSignUp}>
+            Create an account
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+}
 
-        {/* Content */}
-        <div className="relative z-10 w-full px-8 md:px-16 lg:px-24">
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, ease: "easeOut" }}
-            className="max-w-2xl"
-          >
-            {/* Small badge */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, delay: 0.2 }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 mb-8"
-            >
-              <Sparkles className="w-4 h-4 text-accent" />
-              <span className="text-sm text-white/90">Your second brain, powered by AI</span>
-            </motion.div>
+const ASKED = "if you ask them a question they preserve a solemn silence";
+const askedAt = SILENCE.indexOf(ASKED);
 
-            {/* Main headline - left aligned */}
-            <motion.h1
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.4 }}
-              className="font-serif text-6xl md:text-7xl lg:text-8xl text-white leading-[0.95] mb-6"
-              data-testid="text-hero-headline"
-            >
-              Remember
-              <br />
-              <span className="italic animated-gradient-text">everything.</span>
-            </motion.h1>
-
-            {/* Subheadline */}
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.6 }}
-              className="text-xl md:text-2xl text-white/70 mb-10 max-w-lg leading-relaxed"
-              data-testid="text-hero-subheadline"
-            >
-              Orchard captures, connects, and resurfaces your saved content. 
-              No more tab graveyard. No more forgotten bookmarks.
-            </motion.p>
-
-            {/* CTAs */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.8 }}
-              className="flex flex-col sm:flex-row gap-4"
-              data-testid="container-hero-ctas"
-            >
-              <Button
-                size="lg"
-                onClick={onSignIn}
-                className="h-14 px-8 text-lg rounded-full gradient-fill-button text-black font-medium gap-2"
-                data-testid="button-get-started"
-              >
-                Get Started
-                <ArrowRight className="w-5 h-5" />
-              </Button>
-              <Button 
-                variant="ghost" 
-                size="lg" 
-                className="h-14 px-8 text-lg rounded-full gradient-border-button text-white border-0"
-                data-testid="button-learn-more"
-              >
-                Learn More
-              </Button>
-            </motion.div>
-          </motion.div>
-        </div>
-
-        {/* Scroll indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.5 }}
-          className="absolute bottom-8 left-1/2 -translate-x-1/2"
-        >
-          <motion.div
-            animate={{ y: [0, 8, 0] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="w-6 h-10 rounded-full border-2 border-white/30 flex items-start justify-center p-2"
-          >
-            <motion.div className="w-1 h-2 bg-white/50 rounded-full" />
-          </motion.div>
-        </motion.div>
-      </section>
-
-      {/* Bento Grid Features Section */}
-      <section className="py-24 px-8 md:px-16 lg:px-24">
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="mb-16"
-        >
-          <h2 className="font-serif text-4xl md:text-5xl mb-4" data-testid="text-features-headline">How it works</h2>
-          <p className="text-muted-foreground text-xl max-w-xl" data-testid="text-features-subheadline">
-            Save anything. Orchard handles the rest.
+function Ask() {
+  const [at, setAt] = useState(0);
+  return (
+    <section className="ask" aria-labelledby="ask-title">
+      <h2 id="ask-title">Ask about what you’re reading.</h2>
+      <div className="ask-body">
+        <blockquote className="ask-passage">
+          <p>
+            {SILENCE.slice(0, askedAt)}
+            <mark>{ASKED}</mark>
+            {SILENCE.slice(askedAt + ASKED.length)}
           </p>
-        </motion.div>
-
-        {/* Bento Grid - Large showcase cards with external descriptions */}
-        <div className="space-y-16" data-testid="container-bento-grid">
-          {/* Row 1: Capture (large) + AI Analysis */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Capture Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="flex flex-col gap-6"
-              data-testid="card-capture"
-            >
-              <div className="relative aspect-[4/3] rounded-3xl bg-gradient-to-br from-accent/20 to-accent/5 border border-border/50 p-8 hover-elevate overflow-hidden flex items-center justify-center">
-                <CaptureIllustration />
-              </div>
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center shrink-0">
-                  <Zap className="w-6 h-6 text-accent" />
-                </div>
-                <div>
-                  <h3 className="font-serif text-2xl mb-2">Capture Anything</h3>
-                  <p className="text-muted-foreground">
-                    Save URLs with one click, batch import bookmarks, or upload files. Orchard accepts it all.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* AI Analysis Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.1 }}
-              className="flex flex-col gap-6"
-              data-testid="card-ai-analysis"
-            >
-              <div className="relative aspect-[4/3] rounded-3xl bg-gradient-to-br from-primary/15 to-primary/5 border border-border/50 p-8 hover-elevate overflow-hidden flex items-center justify-center">
-                <AIAnalysisIllustration />
-              </div>
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                  <Brain className="w-6 h-6 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-serif text-2xl mb-2">AI Analysis</h3>
-                  <p className="text-muted-foreground">
-                    Automatic summaries, smart tags, and concept extraction. Your content, understood.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
+          <footer>Plato, Phaedrus. Socrates is speaking.</footer>
+        </blockquote>
+        <div>
+          <ul className="ask-list">
+            {ASKS.map((item, i) => (
+              <li key={item.q}>
+                <button type="button" aria-pressed={at === i} aria-controls="ask-answer" onClick={() => setAt(i)}>
+                  {item.q}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div id="ask-answer" className="ask-answer front-answer" role="region" aria-label="Claude’s answer" aria-live="polite">
+            <span className="answer-from">Claude</span>
+            <p key={at} className="assist-in">
+              {ASKS[at].a}
+            </p>
           </div>
-
-          {/* Row 2: Connections + Collections + Search (3 columns) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Connections Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="flex flex-col gap-5"
-              data-testid="card-connections"
-            >
-              <div className="relative aspect-square rounded-3xl bg-gradient-to-br from-accent/15 to-accent/5 border border-border/50 p-6 hover-elevate overflow-hidden flex items-center justify-center">
-                <ConnectionsIllustration />
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
-                  <Network className="w-5 h-5 text-accent" />
-                </div>
-                <div>
-                  <h3 className="font-serif text-xl mb-1">Smart Connections</h3>
-                  <p className="text-muted-foreground text-sm">
-                    Discover hidden links between your saved content automatically.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Collections Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="flex flex-col gap-5"
-              data-testid="card-collections"
-            >
-              <div className="relative aspect-square rounded-3xl bg-gradient-to-br from-primary/15 to-primary/5 border border-border/50 p-6 hover-elevate overflow-hidden flex items-center justify-center">
-                <CollectionsIllustration />
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                  <Layers className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-serif text-xl mb-1">Auto Collections</h3>
-                  <p className="text-muted-foreground text-sm">
-                    Content organizes itself into smart, themed collections.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Search Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.4 }}
-              className="flex flex-col gap-5"
-              data-testid="card-search"
-            >
-              <div className="relative aspect-square rounded-3xl bg-gradient-to-br from-accent/15 to-accent/5 border border-border/50 p-6 hover-elevate overflow-hidden flex items-center justify-center">
-                <SearchIllustration />
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
-                  <Search className="w-5 h-5 text-accent" />
-                </div>
-                <div>
-                  <h3 className="font-serif text-xl mb-1">Semantic Search</h3>
-                  <p className="text-muted-foreground text-sm">
-                    Find anything by meaning, not just keywords.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Row 3: Knowledge Graph (full width showcase) */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, delay: 0.5 }}
-            className="flex flex-col lg:flex-row gap-8 items-center"
-            data-testid="card-knowledge-graph"
-          >
-            <div className="relative flex-1 w-full aspect-[16/9] lg:aspect-[2/1] rounded-3xl bg-gradient-to-br from-primary/10 to-accent/5 border border-border/50 p-8 hover-elevate overflow-hidden flex items-center justify-center">
-              <KnowledgeGraphIllustration />
-            </div>
-            <div className="lg:w-80 shrink-0">
-              <h3 className="font-serif text-3xl mb-3">Knowledge Graph</h3>
-              <p className="text-muted-foreground text-lg mb-4">
-                Visualize how your ideas connect. Watch clusters emerge as you save more content.
-              </p>
-              <p className="text-muted-foreground/70 text-sm">
-                The more you save, the smarter it gets. Orchard maps relationships between concepts, people, and ideas across everything you capture.
-              </p>
-            </div>
-          </motion.div>
+          <p className="ask-note">
+            Sample answers. In your account Claude answers live.
+          </p>
         </div>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      {/* Oversized Wordmark Footer */}
-      <footer className="py-24 px-8 md:px-16 lg:px-24 border-t border-border/30">
-        <div className="flex flex-col gap-8">
-          {/* Footer content - above the wordmark */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-            <div>
-              <p className="text-muted-foreground mb-1">Your second brain, powered by AI.</p>
-              <p className="text-muted-foreground/60 text-sm">&copy; 2026 Orchard. All rights reserved.</p>
+function Night() {
+  const speech = useSpeech({ blocks: PLATO_LATER, lang: "en" });
+  const text = PLATO_LATER[0].text;
+  const cut = text.indexOf(LAST_WORD);
+  const speaking = speech.status !== "idle";
+  const listenButton = useRef<HTMLButtonElement>(null);
+  const listen = speech.noVoice
+    ? "No voice on this device"
+    : speech.status === "speaking"
+      ? "Pause"
+      : speech.status === "paused"
+        ? "Resume"
+        : "Listen to it";
+  const press = () => {
+    if (speech.status === "speaking") speech.pause();
+    else if (speech.status === "paused") speech.resume();
+    else speech.start(0);
+  };
+  return (
+    <section className="night" aria-labelledby="night-title">
+      <div className="night-in">
+        <div className="night-words">
+          <h2 id="night-title">Stop anywhere.</h2>
+          <p className="night-lead">Orchard marks where you stopped. Come back days later and Claude says where the argument was. Or have Orchard read it to you.</p>
+          <div className="recap" role="region" aria-label="Where you were">
+            <div className="recap-head">
+              <span>Where you were</span>
             </div>
-            <div className="flex gap-8">
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-footer-privacy">Privacy</a>
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-footer-terms">Terms</a>
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-footer-twitter">Twitter</a>
+            <p>Thamus: writing gives the look of wisdom. Socrates adds that it can’t reply.</p>
+            <p>
+              <b>Keep in mind:</b> what would a page need before it could defend itself?
+            </p>
+          </div>
+          <div className="night-listen">
+            <button ref={listenButton} type="button" className="front-button is-line" disabled={speech.noVoice} onClick={press} data-testid="button-front-listen">
+              {listen}
+            </button>
+            {speaking && (
+              <button type="button" className="front-link" onClick={() => (speech.stop(), listenButton.current?.focus())}>
+                Stop
+              </button>
+            )}
+            <span role="status">{speech.failed ? "This browser couldn’t read it aloud." : ""}</span>
+          </div>
+        </div>
+        <div className="matn" lang="en">
+          <p className="reader-block matn-p" data-speaking={speaking ? "true" : "false"}>
+            {text.slice(0, cut)}
+            <span className="last-read">{LAST_WORD}</span>
+            {text.slice(cut + LAST_WORD.length)}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+interface LandingPageProps {
+  onSignUp: () => void;
+  onSignIn: () => void;
+}
+
+export default function LandingPage({ onSignUp, onSignIn }: LandingPageProps) {
+  const { holdTheme } = useTheme();
+  const inked = useInked();
+  const phone = useIsMobile();
+  const lane = useWide(980) && !phone;
+  const [kept, setKept] = useState(false);
+  const demo = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    holdTheme("light");
+    return () => holdTheme(null);
+  }, [holdTheme]);
+
+  return (
+    <div className="reader-page front">
+      <FrontBar action={{ label: "Sign in", run: onSignIn }} />
+      <main>
+        <section className="hero">
+          <div className="hero-in">
+            <h1 className={inked ? "is-inked" : undefined}>
+              Read what you <Noted note="and never open">save.</Noted>
+            </h1>
+            <div className="hero-words">
+              <p className="hero-lead">
+                Orchard is a reader for the articles you keep meaning to get to. Claude helps in the margin and leaves the author’s words alone.
+              </p>
+              <div className="hero-actions">
+                <button type="button" className="front-button" onClick={onSignUp} data-testid="button-get-started">
+                  Create an account
+                </button>
+                <button
+                  type="button"
+                  className="front-link"
+                  onClick={() => demo.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" })}
+                  data-testid="button-try"
+                >
+                  Try it below
+                </button>
+              </div>
+              <InkKey />
             </div>
           </div>
-          
-          {/* Oversized orchard wordmark */}
-          <motion.h2
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 1 }}
-            className="font-serif text-[8rem] sm:text-[12rem] md:text-[16rem] lg:text-[20rem] leading-[0.8] -ml-2 md:-ml-4 text-foreground/10 select-none"
-            data-testid="text-footer-wordmark"
-          >
-            orchard
-          </motion.h2>
-        </div>
+          <Stack />
+        </section>
+
+        <section id="try" ref={demo} className="try" aria-label="Try the reader">
+          <DemoAssist id="front-plato" blocks={STORY} data={SAMPLE_ASSISTS} plainWords={SAMPLE_PLAIN} lane={lane} phone={phone}>
+            <PlatoReader kept={kept} setKept={setKept} onSignUp={onSignUp} />
+          </DemoAssist>
+        </section>
+
+        <Ask />
+
+        <Night />
+
+        <section className="saving" aria-labelledby="saving-title">
+          <div>
+            <h2 id="saving-title">Start with one article.</h2>
+            <button type="button" className="front-button" onClick={onSignUp}>
+              Create an account
+            </button>
+            <Specimen className="sleeve" />
+          </div>
+          <div className="saving-body">
+            <h3 className="shelf-label">An example shelf</h3>
+            <ul className="shelf">
+              {SHELF.map((piece) => (
+                <li key={piece.title}>
+                  <span className="shelf-title">{piece.title}</span>
+                  <span className="shelf-by">
+                    {piece.by} · {minutesForWords(piece.words)} min
+                  </span>
+                  <span className={piece.at === "Not opened yet" ? "shelf-at" : "shelf-at is-open"}>{piece.at}</span>
+                </li>
+              ))}
+            </ul>
+            <h3 className="shelf-label">Ways to save</h3>
+            <dl className="ways">
+              <div>
+                <dt>A link</dt>
+                <dd>Paste it. Orchard keeps the text and drops the rest of the page.</dd>
+              </div>
+              <div>
+                <dt>A button in your browser</dt>
+                <dd>Add it once. After that, one click on a computer saves most pages.</dd>
+              </div>
+              <div>
+                <dt>A file</dt>
+                <dd>PDF, HTML, Markdown or plain text. Orchard keeps the first 50,000 characters.</dd>
+              </div>
+              <div>
+                <dt>Your old bookmarks</dt>
+                <dd>The first 100 links from your browser’s export file.</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      </main>
+      <footer className="front-foot">
+        <p>
+          Made by <a href="https://abdou-ghanim.pages.dev">Abdou Ghanim</a>. The code is on <a href="https://github.com/a-ghanim/Eden-PKM">GitHub</a>.
+        </p>
+        <p>
+          Text: Plato’s <a href="https://www.gutenberg.org/ebooks/1636">Phaedrus</a>, tr. Jowett.
+        </p>
       </footer>
     </div>
   );

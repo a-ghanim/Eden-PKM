@@ -54,10 +54,10 @@ function getTagColor(tag: string): string {
 function FilterChip({ label, mode, onClick, color }: { label: string; mode: FilterMode; onClick: () => void; color?: string }) {
   const getModeStyles = () => {
     if (mode === "include") {
-      return "bg-emerald-500/20 border-emerald-500/50 text-emerald-600 dark:text-emerald-400";
+      return "bg-emerald-500/20 border-emerald-500/50 text-emerald-800 dark:text-emerald-300";
     }
     if (mode === "exclude") {
-      return "bg-rose-500/20 border-rose-500/50 text-rose-600 dark:text-rose-400";
+      return "bg-rose-500/20 border-rose-500/50 text-rose-800 dark:text-rose-300";
     }
     return "bg-muted/50 border-border/50 text-muted-foreground hover:bg-muted hover:border-border";
   };
@@ -71,6 +71,7 @@ function FilterChip({ label, mode, onClick, color }: { label: string; mode: Filt
   return (
     <button
       onClick={onClick}
+      aria-label={mode === "neutral" ? label : `${label}, ${mode === "include" ? "included" : "excluded"}`}
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-all duration-200 ${getModeStyles()}`}
       data-testid={`filter-chip-${label}`}
     >
@@ -104,10 +105,10 @@ export function KnowledgeGraph() {
   // Theme-aware colors
   const isDark = theme === "dark";
   const colors = {
-    background: isDark ? "hsl(0, 0%, 3%)" : "hsl(40, 20%, 96%)",
+    background: isDark ? "hsl(0, 0%, 8%)" : "hsl(40, 20%, 96%)",
     gridDot: isDark ? "hsl(0, 0%, 15%)" : "hsl(40, 10%, 80%)",
-    linkStroke: isDark ? "hsl(0, 0%, 35%)" : "hsl(40, 10%, 70%)",
-    labelText: isDark ? "hsl(0, 0%, 60%)" : "hsl(40, 10%, 35%)",
+    linkStroke: isDark ? "hsl(0, 0%, 45%)" : "hsl(40, 6%, 52%)",
+    labelText: isDark ? "hsl(0, 0%, 70%)" : "hsl(40, 10%, 35%)",
     hoverStroke: isDark ? "white" : "hsl(40, 10%, 20%)",
   };
   
@@ -291,6 +292,9 @@ export function KnowledgeGraph() {
       .data(nodes)
       .join("g")
       .attr("cursor", "pointer")
+      .attr("tabindex", 0)
+      .attr("role", "link")
+      .attr("aria-label", (d) => d.item.title)
       .call(drag);
 
     nodeGroup.append("circle")
@@ -354,6 +358,16 @@ export function KnowledgeGraph() {
       })
       .on("click", (_, d) => {
         openReader(setLocation, d.item.id);
+      })
+      .on("focus", function (_, d) {
+        const box = this.getBoundingClientRect();
+        setHoveredNode(d.item);
+        setHoveredPosition({ x: box.right, y: box.top });
+      })
+      .on("blur", () => setHoveredNode(null))
+      .on("keydown", (event: KeyboardEvent, d) => {
+        if (event.key === "Enter") openReader(setLocation, d.item.id);
+        if (event.key === "Escape") setHoveredNode(null);
       });
 
     simulation.on("tick", () => {
@@ -408,7 +422,7 @@ export function KnowledgeGraph() {
             </svg>
           </div>
         </div>
-        <h3 className="font-serif text-2xl mb-3">Your knowledge graph awaits</h3>
+        <h1 className="font-serif text-2xl mb-3">Your knowledge graph awaits</h1>
         <p className="text-muted-foreground max-w-sm">
           Start saving content to visualize how your ideas connect.
         </p>
@@ -431,6 +445,7 @@ export function KnowledgeGraph() {
           <Button
             variant={showFilters ? "default" : "outline"}
             size="sm"
+            aria-expanded={showFilters}
             onClick={() => setShowFilters(!showFilters)}
             className="gap-2"
             data-testid="button-toggle-filters"
@@ -438,19 +453,19 @@ export function KnowledgeGraph() {
             <Filter className="w-4 h-4" />
             Filters
             {activeFilterCount > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[10px]">
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[11px]">
                 {activeFilterCount}
               </Badge>
             )}
           </Button>
           <div className="flex items-center gap-1">
-            <Button size="icon" variant="ghost" onClick={() => handleZoom("out")} className="h-8 w-8" data-testid="button-zoom-out">
+            <Button size="icon" variant="ghost" aria-label="Zoom out" onClick={() => handleZoom("out")} className="h-8 w-8" data-testid="button-zoom-out">
               <ZoomOut className="w-4 h-4" />
             </Button>
-            <Button size="icon" variant="ghost" onClick={() => handleZoom("in")} className="h-8 w-8" data-testid="button-zoom-in">
+            <Button size="icon" variant="ghost" aria-label="Zoom in" onClick={() => handleZoom("in")} className="h-8 w-8" data-testid="button-zoom-in">
               <ZoomIn className="w-4 h-4" />
             </Button>
-            <Button size="icon" variant="ghost" onClick={() => handleZoom("reset")} className="h-8 w-8" data-testid="button-zoom-reset">
+            <Button size="icon" variant="ghost" aria-label="Reset the view" onClick={() => handleZoom("reset")} className="h-8 w-8" data-testid="button-zoom-reset">
               <Maximize2 className="w-4 h-4" />
             </Button>
           </div>
@@ -472,6 +487,7 @@ export function KnowledgeGraph() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-1">
                   <button
+                    aria-pressed={activeFilterTab === "tags"}
                     onClick={() => setActiveFilterTab("tags")}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
                       activeFilterTab === "tags" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -480,9 +496,10 @@ export function KnowledgeGraph() {
                   >
                     <Tag className="w-3.5 h-3.5" />
                     Tags
-                    <span className="text-xs opacity-60">({allTags.length})</span>
+                    <span className="text-xs">({allTags.length})</span>
                   </button>
                   <button
+                    aria-pressed={activeFilterTab === "domains"}
                     onClick={() => setActiveFilterTab("domains")}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
                       activeFilterTab === "domains" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -491,9 +508,10 @@ export function KnowledgeGraph() {
                   >
                     <Globe2 className="w-3.5 h-3.5" />
                     Domains
-                    <span className="text-xs opacity-60">({allDomains.length})</span>
+                    <span className="text-xs">({allDomains.length})</span>
                   </button>
                   <button
+                    aria-pressed={activeFilterTab === "concepts"}
                     onClick={() => setActiveFilterTab("concepts")}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
                       activeFilterTab === "concepts" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -502,7 +520,7 @@ export function KnowledgeGraph() {
                   >
                     <Lightbulb className="w-3.5 h-3.5" />
                     Concepts
-                    <span className="text-xs opacity-60">({allConcepts.length})</span>
+                    <span className="text-xs">({allConcepts.length})</span>
                   </button>
                 </div>
                 {activeFilterCount > 0 && (
@@ -519,13 +537,15 @@ export function KnowledgeGraph() {
                 <input
                   type="text"
                   placeholder={`Search ${activeFilterTab}...`}
+                  aria-label={`Search ${activeFilterTab}`}
                   value={filterSearch}
                   onChange={(e) => setFilterSearch(e.target.value)}
-                  className="w-full pl-9 pr-8 py-2 bg-muted/50 border border-border/50 rounded-lg text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all"
+                  className="w-full pl-9 pr-8 py-2 bg-muted/50 border border-input rounded-lg text-sm placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-all"
                   data-testid="input-filter-search"
                 />
                 {filterSearch && (
                   <button
+                    aria-label="Clear search"
                     onClick={() => setFilterSearch("")}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                     data-testid="button-clear-search"
@@ -538,7 +558,7 @@ export function KnowledgeGraph() {
               {/* Filter hint */}
               <div className="flex items-center gap-4 mb-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-muted-foreground/30" /> Click once to include
+                  <span className="w-2 h-2 rounded-full bg-muted-foreground" /> Click once to include
                 </span>
                 <span className="flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-emerald-500" /> Included
@@ -596,13 +616,14 @@ export function KnowledgeGraph() {
                       <Badge
                         key={`active-tag-${tag}`}
                         variant="outline"
-                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-600 dark:text-emerald-400" : "border-rose-500/50 text-rose-600 dark:text-rose-400"}`}
+                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-800 dark:text-emerald-300" : "border-rose-500/50 text-rose-800 dark:text-rose-300"}`}
                       >
                         <Tag className="w-3 h-3 mr-1" />
                         {mode === "include" ? "+" : "−"}{tag}
                         <button
+                          aria-label={`Change the filter ${tag}`}
                           onClick={() => cycleFilterMode(tag, tagFilters, setTagFilters)}
-                          className="ml-1 hover:opacity-70"
+                          className="ml-1 -my-1 -mr-1.5 grid h-6 w-6 place-items-center"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -612,13 +633,14 @@ export function KnowledgeGraph() {
                       <Badge
                         key={`active-domain-${domain}`}
                         variant="outline"
-                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-600 dark:text-emerald-400" : "border-rose-500/50 text-rose-600 dark:text-rose-400"}`}
+                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-800 dark:text-emerald-300" : "border-rose-500/50 text-rose-800 dark:text-rose-300"}`}
                       >
                         <Globe2 className="w-3 h-3 mr-1" />
                         {mode === "include" ? "+" : "−"}{domain}
                         <button
+                          aria-label={`Change the filter ${domain}`}
                           onClick={() => cycleFilterMode(domain, domainFilters, setDomainFilters)}
-                          className="ml-1 hover:opacity-70"
+                          className="ml-1 -my-1 -mr-1.5 grid h-6 w-6 place-items-center"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -628,13 +650,14 @@ export function KnowledgeGraph() {
                       <Badge
                         key={`active-concept-${concept}`}
                         variant="outline"
-                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-600 dark:text-emerald-400" : "border-rose-500/50 text-rose-600 dark:text-rose-400"}`}
+                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-800 dark:text-emerald-300" : "border-rose-500/50 text-rose-800 dark:text-rose-300"}`}
                       >
                         <Lightbulb className="w-3 h-3 mr-1" />
                         {mode === "include" ? "+" : "−"}{concept}
                         <button
+                          aria-label={`Change the filter ${concept}`}
                           onClick={() => cycleFilterMode(concept, conceptFilters, setConceptFilters)}
-                          className="ml-1 hover:opacity-70"
+                          className="ml-1 -my-1 -mr-1.5 grid h-6 w-6 place-items-center"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -665,6 +688,8 @@ export function KnowledgeGraph() {
           ref={svgRef}
           className="absolute inset-0 w-full h-full"
           style={{ cursor: "grab" }}
+          role="group"
+          aria-label="Saved articles. Lines join articles that share a tag."
         />
 
         {/* Legend */}
@@ -735,14 +760,14 @@ export function KnowledgeGraph() {
               {hoveredNode.tags.slice(0, 4).map((tag) => (
                 <span
                   key={tag}
-                  className="px-2 py-0.5 text-[10px] rounded-full"
-                  style={{ backgroundColor: `${getTagColor(tag)}30`, color: getTagColor(tag) }}
+                  className="px-2 py-0.5 text-[11px] rounded-full"
+                  style={{ backgroundColor: `${getTagColor(tag)}30` }}
                 >
                   {tag}
                 </span>
               ))}
               {hoveredNode.tags.length > 4 && (
-                <span className="px-2 py-0.5 text-[10px] rounded-full bg-muted text-muted-foreground">
+                <span className="px-2 py-0.5 text-[11px] rounded-full bg-muted text-muted-foreground">
                   +{hoveredNode.tags.length - 4}
                 </span>
               )}

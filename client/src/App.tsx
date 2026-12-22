@@ -1,109 +1,132 @@
-import { Switch, Route } from "wouter";
+import { SIGNED_IN_KEY } from "@/lib/signedIn";
+import { Redirect, Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { EdenProvider } from "@/components/EdenProvider";
-import { AppSidebar } from "@/components/AppSidebar";
-import { CaptureModal } from "@/components/CaptureModal";
-import { BatchImportModal } from "@/components/BatchImportModal";
-import { FileUploadModal } from "@/components/FileUploadModal";
-import { ChatInterface } from "@/components/ChatInterface";
-import { useEden } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
-import { TOP_BAR_CLASS } from "@/lib/layout";
-import NotFound from "@/pages/not-found";
-import HomePage from "@/pages/home";
-import SearchPage from "@/pages/search";
-import CollectionsPage from "@/pages/collections";
-import GraphPage from "@/pages/graph";
-import SettingsPage from "@/pages/settings";
-import BookmarkletPage from "@/pages/bookmarklet";
-import ReadPage from "@/pages/read";
 import LandingPage from "@/pages/landing";
-import AuthPage from "@/pages/auth";
+import AuthPage, { type AuthMode } from "@/pages/auth";
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType } from "react";
 
-function AppRouter() {
+/** A part that loads when it is needed. If a new version went up while the page was open, its old file is gone: load the page again, once. */
+function later(load: () => Promise<{ default: ComponentType }>) {
+  return lazy(() =>
+    load().then(
+      (part) => {
+        sessionStorage.removeItem("orchard-reloaded");
+        return part;
+      },
+      (error) => {
+        if (sessionStorage.getItem("orchard-reloaded")) throw error;
+        sessionStorage.setItem("orchard-reloaded", "1");
+        window.location.reload();
+        return new Promise<never>(() => {});
+      },
+    ),
+  );
+}
+const AppLayout = later(() => import("./AppLayout"));
+const ReadPage = later(() => import("@/pages/read"));
+
+function Waiting() {
   return (
-    <Switch>
-      <Route path="/" component={HomePage} />
-      <Route path="/search" component={SearchPage} />
-      <Route path="/collections" component={CollectionsPage} />
-      <Route path="/graph" component={GraphPage} />
-      <Route path="/settings" component={SettingsPage} />
-      <Route path="/bookmarklet" component={BookmarkletPage} />
-      <Route component={NotFound} />
-    </Switch>
+    <div className="flex items-center justify-center h-screen bg-background">
+      <Loader2 className="h-8 w-8 animate-spin text-accent" data-testid="loading-spinner" />
+    </div>
   );
 }
 
-function AppLayout() {
-  const { isBatchImporting, setIsBatchImporting, isFileUploading, setIsFileUploading } = useEden();
-  const sidebarStyle = {
-    "--sidebar-width": "14rem",
-    "--sidebar-width-icon": "3rem",
-  } as React.CSSProperties;
+/** Where the visitor was on the front page when they opened a form, so Back returns them there. */
+let frontScroll = 0;
 
+/** The page a signed-out visitor had asked for, opened once they are in. Google's sign-in leaves the site, so it is kept here. */
+const WANTED_KEY = "orchard-wanted";
+
+function FrontPage() {
+  const [here, go] = useLocation();
+  useLayoutEffect(() => {
+    if (frontScroll) window.scrollTo({ top: frontScroll, behavior: "instant" });
+    frontScroll = 0;
+  }, []);
+  const open = (path: string) => {
+    frontScroll = window.scrollY;
+    if (here === "/" || here === "/landing") sessionStorage.removeItem(WANTED_KEY);
+    else sessionStorage.setItem(WANTED_KEY, here);
+    go(path);
+  };
+  return <LandingPage onSignUp={() => open("/sign-up")} onSignIn={() => open("/sign-in")} />;
+}
+
+function AuthRoute({ mode }: { mode: AuthMode }) {
+  const [, go] = useLocation();
+  return <AuthPage mode={mode} onMode={(next) => go(`/${next}`, { replace: true })} onBack={() => go("/")} />;
+}
+
+/** What a signed-out visitor sees. */
+function FrontDoor() {
   return (
-    <SidebarProvider style={sidebarStyle}>
-      <div className="flex h-screen w-full">
-        <AppSidebar />
-        <SidebarInset className="flex flex-col flex-1 bg-background">
-          <header className={TOP_BAR_CLASS}>
-            <SidebarTrigger data-testid="button-sidebar-toggle" className="text-muted-foreground" />
-            <ThemeToggle />
-          </header>
-          <main className="flex-1 overflow-auto">
-            <AppRouter />
-          </main>
-        </SidebarInset>
-      </div>
-      <CaptureModal />
-      <BatchImportModal open={isBatchImporting} onOpenChange={setIsBatchImporting} />
-      <FileUploadModal open={isFileUploading} onOpenChange={setIsFileUploading} />
-      <ChatInterface />
-    </SidebarProvider>
+    <Switch>
+      <Route path="/sign-up">
+        <AuthRoute mode="sign-up" />
+      </Route>
+      <Route path="/sign-in">
+        <AuthRoute mode="sign-in" />
+      </Route>
+      <Route component={FrontPage} />
+    </Switch>
   );
 }
 
 function AuthenticatedApp() {
   const { isLoading, isAuthenticated } = useAuth();
-  const [showAuth, setShowAuth] = useState(false);
+  const [here, go] = useLocation();
+
+  useEffect(() => {
+    const wanted = sessionStorage.getItem(WANTED_KEY);
+    if (!isAuthenticated || !wanted) return;
+    sessionStorage.removeItem(WANTED_KEY);
+    if (here === "/" || here.startsWith("/sign-")) go(wanted, { replace: true });
+  }, [isAuthenticated, here, go]);
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (isAuthenticated) localStorage.setItem(SIGNED_IN_KEY, "1");
+    else localStorage.removeItem(SIGNED_IN_KEY);
+  }, [isLoading, isAuthenticated]);
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-accent" data-testid="loading-spinner" />
-      </div>
-    );
+    if (!localStorage.getItem(SIGNED_IN_KEY)) return <FrontDoor />;
+    return <Waiting />;
   }
 
-  if (!isAuthenticated) {
-    if (showAuth) {
-      return <AuthPage onBack={() => setShowAuth(false)} />;
-    }
-    return <LandingPage onSignIn={() => setShowAuth(true)} />;
-  }
+  if (!isAuthenticated) return <FrontDoor />;
 
   return (
-    <Switch>
-      <Route path="/read/:id" component={ReadPage} />
-      <Route>
-        <AppLayout />
-      </Route>
-    </Switch>
+    <Suspense fallback={<Waiting />}>
+      <Switch>
+        <Route path="/read/:id" component={ReadPage} />
+        <Route path="/sign-up">
+          <Redirect to="/" replace />
+        </Route>
+        <Route path="/sign-in">
+          <Redirect to="/" replace />
+        </Route>
+        <Route>
+          <AppLayout />
+        </Route>
+      </Switch>
+    </Suspense>
   );
 }
 
 function MainRouter() {
   return (
     <Switch>
-      <Route path="/landing">{() => <LandingPage />}</Route>
+      <Route path="/landing" component={FrontPage} />
       <Route>
         <AuthenticatedApp />
       </Route>

@@ -78,7 +78,7 @@ export interface AssistContextValue {
   itemId: string;
 }
 
-const AssistContext = createContext<AssistContextValue | null>(null);
+export const AssistContext = createContext<AssistContextValue | null>(null);
 
 export function useAssist(): AssistContextValue | null {
   return useContext(AssistContext);
@@ -122,7 +122,8 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
 
   const assistsQuery = useQuery<Assists>({
     queryKey: ["/api/items", item.id, "assists"],
-    enabled: hasText && settings.on && connected === true,
+    // Asked for even when Claude is not connected: notes made earlier are stored and still show.
+    enabled: hasText && settings.on && connected !== undefined,
     queryFn: async () => {
       if (import.meta.env.DEV && fixture) {
         const { fixtureAssists } = await import("./fixture");
@@ -137,8 +138,8 @@ export function AssistProvider({ item, blocks, rtl, lane, phone, onRecapShown, c
 
   let status: AssistStatus;
   if (!settings.on || !hasText) status = "off";
-  else if (connected === false || (assistsQuery.isError && !assistsQuery.data)) status = "unavailable";
   else if (assistsQuery.data) status = "ready";
+  else if (assistsQuery.isError) status = "unavailable";
   else status = "loading";
   const data = status === "ready" ? assistsQuery.data ?? null : null;
 

@@ -117,9 +117,9 @@ export default function SettingsPage() {
 
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Trash2 className="w-5 h-5 text-destructive" />
+              <Trash2 className="w-5 h-5 text-destructive-text" />
               <div>
-                <p className="font-medium text-destructive">Clear All Data</p>
+                <p className="font-medium text-destructive-text">Clear All Data</p>
                 <p className="text-sm text-muted-foreground">
                   Permanently delete all saved content
                 </p>

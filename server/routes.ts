@@ -69,30 +69,18 @@ async function readFileContent(buffer: Buffer, filename: string, mimetype: strin
   const ext = filename.toLowerCase().split(".").pop() || "";
   
   if (mimetype === "application/pdf" || ext === "pdf") {
+    const title = filename.replace(/\.pdf$/i, "");
+    let textContent: string;
     try {
-      console.log(`[PDF] Parsing PDF: ${filename}, size: ${buffer.length} bytes`);
       const pdf = await getDocumentProxy(new Uint8Array(buffer));
       const { text } = await extractText(pdf, { mergePages: true });
-      const title = filename.replace(/\.pdf$/i, "");
-      const textContent = text.trim();
-      console.log(`[PDF] Extracted ${textContent.length} characters from ${filename}`);
-      
-      if (textContent.length === 0) {
-        console.log(`[PDF] Warning: No text extracted from ${filename} - may be image-based or encrypted`);
-        return {
-          title,
-          content: `[PDF document: ${filename}. This PDF may be image-based or encrypted - no text could be extracted.]`,
-        };
-      }
-      
-      return {
-        title,
-        content: textContent.slice(0, 50000),
-      };
+      textContent = text.trim();
     } catch (error) {
       console.error(`[PDF] Error parsing ${filename}:`, error);
-      throw new Error(`Failed to parse PDF file: ${error instanceof Error ? error.message : "Unknown error"}`);
+      throw new Error("Orchard couldn’t open this PDF. It may be damaged or locked.");
     }
+    if (textContent.length === 0) throw new Error("There is no text in this PDF. It may be a scan.");
+    return { title, content: textContent.slice(0, 50000) };
   }
   
   if (mimetype === "text/html" || ext === "html" || ext === "htm") {
@@ -126,19 +114,21 @@ async function readFileContent(buffer: Buffer, filename: string, mimetype: strin
   
   if (mimetype === "text/plain" || mimetype === "text/markdown" || ext === "txt" || ext === "md") {
     const textContent = buffer.toString("utf-8");
-    const title = filename.replace(/\.(txt|md)$/i, "");
-    return {
-      title,
-      content: textContent.slice(0, 50000),
-    };
+    const name = filename.replace(/\.(txt|md)$/i, "");
+    if (mimetype !== "text/markdown" && ext !== "md") return { title: name, content: textContent.slice(0, 50000) };
+    // Markdown: the first heading is the title, and the marks come off so the reader shows only words.
+    const heading = textContent.match(/^\s*#[ \t]+(.+?)[ \t#]*(?:\r?\n|$)/);
+    const plain = (heading ? textContent.slice(heading[0].length) : textContent)
+      .replace(/^#{1,6}[ \t]+/gm, "")
+      .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")
+      .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+      .trim();
+    return { title: heading ? heading[1] : name, content: plain.slice(0, 50000) };
   }
   
   if (mimetype.includes("msword") || mimetype.includes("wordprocessingml") || ext === "doc" || ext === "docx") {
-    const title = filename.replace(/\.(doc|docx)$/i, "");
-    return {
-      title,
-      content: `[Document content from ${filename}. Full extraction requires specialized processing.]`,
-    };
+    // Saving a placeholder in place of the text would look like a save that worked.
+    throw new Error("Orchard can’t read Word files yet. Save it as a PDF and upload that.");
   }
   
   throw new Error(`Unsupported file type: ${mimetype}`);
@@ -927,6 +917,10 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       console.log(`[Upload] Processing ${files.length} file(s)`);
       
+      // One count for everything that was chosen; a bookmarks file counts as its links.
+      const progress = { success: 0, failed: 0, total: files.length };
+      sendEvent({ type: "start", total: progress.total });
+
       for (const file of files) {
         console.log(`[Upload] Processing file: ${file.originalname}, size: ${file.size}, type: ${file.mimetype}`);
         
@@ -936,18 +930,17 @@ export async function registerRoutes(app: Express): Promise<void> {
           console.log(`[Upload] Extracted content from ${file.originalname}: ${extracted.content.length} chars, isBookmarks: ${extracted.isBookmarks}`);
         } catch (extractError) {
           console.error(`[Upload] Failed to extract content from ${file.originalname}:`, extractError);
-          sendEvent({ type: "error", message: `Failed to read file: ${extractError instanceof Error ? extractError.message : "Unknown error"}` });
-          sendEvent({ type: "complete", success: 0, failed: 1, total: 1 });
+          progress.failed++;
+          sendEvent({ type: "error", url: file.originalname, message: extractError instanceof Error ? extractError.message : "Orchard couldn’t read this file.", progress });
           continue;
         }
         
         if (extracted.isBookmarks && extracted.bookmarkUrls && extracted.bookmarkUrls.length > 0) {
           const bookmarks = extracted.bookmarkUrls.slice(0, 100);
-          sendEvent({ type: "start", total: bookmarks.length, fileName: file.originalname });
+          progress.total += bookmarks.length - 1;
+          sendEvent({ type: "start", total: progress.total });
 
           const limit = pLimit(3);
-          let successCount = 0;
-          let failCount = 0;
 
           const processBookmark = async (bookmark: { url: string; title: string }, index: number) => {
             try {
@@ -977,13 +970,13 @@ export async function registerRoutes(app: Express): Promise<void> {
               };
 
               const newItem = await storage.createItem(userId, parseResult.data, enrichedData);
-              successCount++;
+              progress.success++;
               
               sendEvent({ 
                 type: "item", 
                 index, 
                 item: newItem,
-                progress: { success: successCount, failed: failCount, total: bookmarks.length }
+                progress
               });
 
               const existingItems = await storage.getItemsByUser(userId);
@@ -1007,35 +1000,33 @@ export async function registerRoutes(app: Express): Promise<void> {
                 }
               }
             } catch (error) {
-              failCount++;
+              progress.failed++;
               sendEvent({ 
                 type: "error", 
                 index, 
                 url: bookmark.url, 
                 message: error instanceof Error ? error.message : "Failed",
-                progress: { success: successCount, failed: failCount, total: bookmarks.length }
+                progress
               });
             }
           };
 
           await Promise.all(bookmarks.map((b, i) => limit(() => processBookmark(b, i))));
-          sendEvent({ type: "complete", success: successCount, failed: failCount, total: bookmarks.length });
         } else {
           console.log(`[Upload] Processing as regular file: ${file.originalname}`);
-          sendEvent({ type: "start", total: 1, fileName: file.originalname });
           
           try {
             console.log(`[Upload] Analyzing content with AI for ${file.originalname}...`);
             const analysis = await analyzeContentWithAI(userId, extracted.content, extracted.title);
             console.log(`[Upload] AI analysis complete for ${file.originalname}: tags=${analysis.tags.join(',')}`);
             
-            const fileUrl = `file://${encodeURIComponent(file.originalname)}`;
+            const fileUrl = `file:///${encodeURIComponent(file.originalname)}`;
             
             const parseResult = insertSavedItemSchema.safeParse({ url: fileUrl });
             if (!parseResult.success) {
               console.error(`[Upload] Invalid file URL for ${file.originalname}`);
-              sendEvent({ type: "error", message: "Invalid file", index: 0, progress: { success: 0, failed: 1, total: 1 } });
-              sendEvent({ type: "complete", success: 0, failed: 1, total: 1 });
+              progress.failed++;
+              sendEvent({ type: "error", url: file.originalname, message: "Orchard couldn’t read this file.", progress });
               continue;
             }
 
@@ -1055,15 +1046,16 @@ export async function registerRoutes(app: Express): Promise<void> {
             const newItem = await storage.createItem(userId, parseResult.data, enrichedData);
             console.log(`[Upload] Successfully created item ${newItem.id} for ${file.originalname}`);
             
-            sendEvent({ type: "item", index: 0, item: newItem, progress: { success: 1, failed: 0, total: 1 } });
-            sendEvent({ type: "complete", success: 1, failed: 0, total: 1 });
+            progress.success++;
+            sendEvent({ type: "item", index: 0, item: newItem, progress });
           } catch (processError) {
             console.error(`[Upload] Error processing ${file.originalname}:`, processError);
-            sendEvent({ type: "error", message: processError instanceof Error ? processError.message : "Processing failed", index: 0, progress: { success: 0, failed: 1, total: 1 } });
-            sendEvent({ type: "complete", success: 0, failed: 1, total: 1 });
+            progress.failed++;
+            sendEvent({ type: "error", url: file.originalname, message: processError instanceof Error ? processError.message : "Orchard couldn’t save this file.", progress });
           }
         }
       }
+      sendEvent({ type: "complete", ...progress });
       res.end();
     } catch (error) {
       sendEvent({ type: "error", message: error instanceof Error ? error.message : "Upload failed" });
@@ -1156,7 +1148,7 @@ export async function registerRoutes(app: Express): Promise<void> {
               }))
             );
 
-            const fileUrl = `file://${encodeURIComponent(file.originalname)}`;
+            const fileUrl = `file:///${encodeURIComponent(file.originalname)}`;
             
             const parseResult = insertSavedItemSchema.safeParse({ url: fileUrl });
             if (!parseResult.success) {

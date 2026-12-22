@@ -85,6 +85,8 @@ export function useSpeech({ blocks, lang }: Options) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [status, setStatus] = useState<SpeechStatus>("idle");
   const [current, setCurrent] = useState<number | null>(null);
+  /** The browser refused to speak, or its voice broke. Cleared by the next try. */
+  const [failed, setFailed] = useState(false);
   const [rateIndex, setRateIndex] = useState(0);
   const rate = SPEEDS[rateIndex];
 
@@ -168,6 +170,7 @@ export function useSpeech({ blocks, lang }: Options) {
           utterance.rate = rateRef.current;
           utterance.onerror = () => {
             if (token.current !== mine) return;
+            setFailed(true);
             setStatus("idle");
             setCurrent(null);
           };
@@ -188,6 +191,7 @@ export function useSpeech({ blocks, lang }: Options) {
         });
       };
 
+      setFailed(false);
       setCurrent(first);
       setStatus("speaking");
       if (voicesRef.current.length > 0) {
@@ -264,6 +268,7 @@ export function useSpeech({ blocks, lang }: Options) {
     hasVoice,
     noVoice: supported ? voicesKnown && voice === null : true,
     status,
+    failed,
     current,
     rate,
     start: speak,

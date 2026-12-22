@@ -1,6 +1,7 @@
-import { useState, useCallback, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useState, useCallback, useMemo, useSyncExternalStore } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { EdenContext, type EdenStore } from "@/lib/store";
+import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { deletesVersion, isDeletePending, subscribeDeletes } from "@/components/reader/pendingDelete";
 import type { ItemSummary, SavedItem, Collection, Concept, ChatMessage, UpdateSavedItem } from "@shared/schema";
@@ -13,7 +14,11 @@ function withoutPendingDeletes(list: ItemSummary[]): ItemSummary[] {
 
 export function EdenProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  // Nothing is asked for on the front page.
+  const enabled = !!user;
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  useEffect(() => setChatMessages([]), [user?.id]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIntent, setSelectedIntent] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -25,6 +30,7 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
   const { data: cached = EMPTY } = useQuery<ItemSummary[]>({
     queryKey: ["/api/items"],
     staleTime: 0,
+    enabled,
   });
   // A save whose delete is waiting on its Undo toast stays out of the list, whatever refetches it; and it
   // comes back the moment Undo (or a failed delete) lets go, even if the cached list did not change.
@@ -33,10 +39,12 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
 
   const { data: collections = [] } = useQuery<Collection[]>({
     queryKey: ["/api/collections"],
+    enabled,
   });
 
   const { data: concepts = [] } = useQuery<Concept[]>({
     queryKey: ["/api/concepts"],
+    enabled,
   });
 
   const updateItemMutation = useMutation({
