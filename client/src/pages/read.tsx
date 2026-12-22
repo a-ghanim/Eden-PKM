@@ -145,7 +145,7 @@ export default function ReadPage() {
     return (
       <div className="reader-page min-h-screen bg-background text-foreground">
         <MinimalBar isPhone={isPhone} onBack={back} />
-        <motion.div
+        <motion.main
           initial={reduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
@@ -154,7 +154,7 @@ export default function ReadPage() {
           ) : (
             <LoadErrorState onRetry={() => refetch()} onBack={back} />
           )}
-        </motion.div>
+        </motion.main>
       </div>
     );
   }

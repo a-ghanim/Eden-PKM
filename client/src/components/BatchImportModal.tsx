@@ -172,14 +172,15 @@ export function BatchImportModal({
         {!isComplete ? (
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground uppercase tracking-wider">
+              <Label htmlFor="batch-urls" className="text-xs text-muted-foreground uppercase tracking-wider">
                 URLs ({urls.length} detected)
               </Label>
               <Textarea
+                id="batch-urls"
                 placeholder={"https://example.com/article1\nhttps://example.com/article2\nhttps://example.com/article3"}
                 value={urlsText}
                 onChange={(e) => setUrlsText(e.target.value)}
-                className="h-40 rounded-xl bg-muted/50 border-border/50 font-mono text-sm resize-none"
+                className="h-40 rounded-xl bg-muted/50 font-mono text-sm resize-none"
                 disabled={isLoading}
                 data-testid="textarea-batch-urls"
               />
@@ -196,7 +197,7 @@ export function BatchImportModal({
                   </span>
                   <span className="text-muted-foreground">{Math.round(progressPercent)}%</span>
                 </div>
-                <Progress value={progressPercent} className="h-2" />
+                <Progress aria-label="Import progress" value={progressPercent} className="h-2" />
                 
                 {results.length > 0 && (
                   <div className="max-h-40 overflow-y-auto space-y-1">
@@ -206,7 +207,7 @@ export function BatchImportModal({
                         initial={{ opacity: 0, y: -5 }}
                         animate={{ opacity: 1, y: 0 }}
                         className={`flex items-center gap-2 text-xs p-2 rounded-lg ${
-                          result.success ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"
+                          result.success ? "bg-green-500/10 text-emerald-800 dark:text-emerald-300" : "bg-red-500/10 text-destructive-text"
                         }`}
                       >
                         {result.success ? (
@@ -235,7 +236,7 @@ export function BatchImportModal({
               <Button
                 type="submit"
                 disabled={urls.length === 0 || urls.length > 50 || isLoading}
-                className="flex-1 rounded-xl bg-accent hover:bg-accent/90"
+                className="flex-1 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90"
                 data-testid="button-batch-submit"
               >
                 {isLoading ? (
@@ -254,23 +255,23 @@ export function BatchImportModal({
           </form>
         ) : (
           <div className="space-y-4">
-            <div className="flex items-center gap-4 p-4 rounded-xl bg-muted/30">
+            <div role="status" className="flex items-center gap-4 p-4 rounded-xl bg-muted/30">
               <div className="text-center flex-1">
-                <div className="text-2xl font-serif text-green-500">
+                <div className="text-2xl font-serif text-emerald-800 dark:text-emerald-300">
                   {progress.success}
                 </div>
                 <div className="text-xs text-muted-foreground">Imported</div>
               </div>
               <div className="w-px h-10 bg-border/50" />
               <div className="text-center flex-1">
-                <div className="text-2xl font-serif text-red-500">
+                <div className="text-2xl font-serif text-destructive-text">
                   {progress.failed}
                 </div>
                 <div className="text-xs text-muted-foreground">Failed</div>
               </div>
             </div>
 
-            <div className="max-h-60 overflow-y-auto space-y-2">
+            <div className="max-h-60 overflow-y-auto space-y-2" tabIndex={0} role="group" aria-label="Results">
               {results.map((result, i) => (
                 <motion.div
                   key={i}
@@ -284,16 +285,16 @@ export function BatchImportModal({
                   }`}
                 >
                   {result.success ? (
-                    <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-800 dark:text-emerald-300 mt-0.5 shrink-0" />
                   ) : (
-                    <XCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
+                    <XCircle className="w-4 h-4 text-destructive-text mt-0.5 shrink-0" />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="text-sm truncate">
                       {result.item?.title || result.url}
                     </p>
                     {result.error && (
-                      <p className="text-xs text-red-400 mt-0.5">{result.error}</p>
+                      <p className="text-xs text-destructive-text mt-0.5">{result.error}</p>
                     )}
                   </div>
                 </motion.div>
@@ -311,7 +312,7 @@ export function BatchImportModal({
               </Button>
               <Button
                 onClick={handleClose}
-                className="flex-1 rounded-xl bg-accent hover:bg-accent/90"
+                className="flex-1 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90"
                 data-testid="button-batch-done"
               >
                 Done

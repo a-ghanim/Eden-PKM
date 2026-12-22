@@ -300,9 +300,9 @@ export function NoteBody({ note, k, className, onClose }: { note: AssistNote; k:
       aria-label={`Note on ${note.title}`}
       tabIndex={-1}
     >
-      <h2>
+      <p className="note-title">
         <MixedTitle text={note.title} />
-      </h2>
+      </p>
       <p>{note.text}</p>
       <div className="note-actions">
         <button type="button" onClick={() => (onClose?.(), a.hideItem(k, false))}>

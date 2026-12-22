@@ -67,7 +67,7 @@ export function CaptureModal() {
 
   return (
     <Dialog open={isCapturing} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md glass border-border/50">
+      <DialogContent className="sm:max-w-md border-border/50" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">
             Capture
@@ -87,7 +87,7 @@ export function CaptureModal() {
                 placeholder="https://..."
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                className="pl-10 h-11 rounded-xl bg-muted/50 border-border/50"
+                className="pl-10 h-11 rounded-xl bg-muted/50"
                 disabled={isLoading}
                 autoFocus
                 data-testid="input-capture-url"
@@ -96,13 +96,14 @@ export function CaptureModal() {
           </div>
 
           <div className="space-y-3">
-            <Label className="text-xs text-muted-foreground uppercase tracking-wider">
+            <p className="text-xs font-medium leading-none text-muted-foreground uppercase tracking-wider">
               Intent
-            </Label>
+            </p>
             <RadioGroup
               value={intent}
               onValueChange={(value) => setIntent(value as IntentType)}
               className="grid grid-cols-2 gap-2"
+              aria-label="Intent"
             >
               {intentOptions.map((option) => (
                 <motion.div
@@ -111,10 +112,10 @@ export function CaptureModal() {
                 >
                   <Label
                     htmlFor={option.value}
-                    className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition-all ${
+                    className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
                       intent === option.value
                         ? "border-accent bg-accent/10"
-                        : "border-border/50 hover:border-border bg-muted/30"
+                        : "border-input bg-muted/30"
                     }`}
                   >
                     <RadioGroupItem
@@ -150,7 +151,7 @@ export function CaptureModal() {
             <Button
               type="submit"
               disabled={!url.trim() || isLoading}
-              className="flex-1 rounded-xl bg-accent hover:bg-accent/90"
+              className="flex-1 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90"
               data-testid="button-capture-submit"
             >
               {isLoading ? (
@@ -173,7 +174,7 @@ export function CaptureModal() {
               exit={{ opacity: 0 }}
               className="absolute inset-0 glass flex items-center justify-center rounded-xl"
             >
-              <div className="text-center space-y-4">
+              <div className="text-center space-y-4" role="status">
                 <div className="relative w-16 h-16 mx-auto">
                   <div className="absolute inset-0 sphere-3d animate-pulse" />
                   <motion.div

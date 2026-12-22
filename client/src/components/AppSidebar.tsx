@@ -63,9 +63,9 @@ export function AppSidebar() {
     <Sidebar className="border-r border-sidebar-border/50">
       <SidebarHeader className="p-4 pb-2">
         <Link href="/">
-          <h1 className="font-serif text-2xl tracking-tight cursor-pointer hover:opacity-80 transition-opacity">
+          <span className="font-serif text-2xl tracking-tight cursor-pointer hover:opacity-80 transition-opacity">
             orchard
-          </h1>
+          </span>
         </Link>
       </SidebarHeader>
 
@@ -73,7 +73,7 @@ export function AppSidebar() {
         <div className="p-2 space-y-2">
           <Button
             onClick={() => setIsCapturing(true)}
-            className="w-full justify-center gap-2 h-10 rounded-xl bg-accent hover:bg-accent/90"
+            className="w-full justify-center gap-2 h-10 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90"
             data-testid="button-capture"
           >
             <Plus className="w-4 h-4" />
@@ -111,12 +111,12 @@ export function AppSidebar() {
                     isActive={location === item.url}
                     className="rounded-xl"
                   >
-                    <Link href={item.url} data-testid={`link-nav-${item.title.toLowerCase()}`}>
+                    <Link href={item.url} aria-current={location === item.url ? "page" : undefined} data-testid={`link-nav-${item.title.toLowerCase()}`}>
                       <item.icon className="w-4 h-4" />
                       <span className="font-medium">{item.title}</span>
                       {item.title === "Home" && unreadCount > 0 && (
                         <span className="ml-auto text-xs text-muted-foreground">
-                          {unreadCount}
+                          {unreadCount}<span className="sr-only"> unread</span>
                         </span>
                       )}
                     </Link>
@@ -128,7 +128,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup className="mt-6">
-          <p className="px-3 text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2">
+          <p className="px-3 text-[11px] font-medium text-muted-foreground uppercase tracking-widest mb-2">
             Intent
           </p>
           <SidebarGroupContent>
@@ -137,6 +137,7 @@ export function AppSidebar() {
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     isActive={selectedIntent === item.intent}
+                    aria-pressed={selectedIntent === item.intent}
                     onClick={() =>
                       setSelectedIntent(
                         selectedIntent === item.intent ? null : item.intent

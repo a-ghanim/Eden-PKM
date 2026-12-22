@@ -3,6 +3,12 @@ import type { User } from "@shared/models/auth";
 
 type SafeUser = Omit<User, "password">;
 
+/** What the server said went wrong, or `otherwise` when it did not answer in JSON. */
+async function reason(response: Response, otherwise: string): Promise<string> {
+  const body = await response.json().catch(() => null);
+  return typeof body?.message === "string" && response.status < 500 ? body.message : otherwise;
+}
+
 async function fetchUser(): Promise<SafeUser | null> {
   const response = await fetch("/api/auth/user", {
     credentials: "include",
@@ -28,8 +34,7 @@ async function loginFn(data: { email: string; password: string }): Promise<SafeU
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || "Login failed");
+    throw new Error(await reason(response, "Orchard couldn’t sign you in. Try again in a minute."));
   }
 
   return response.json();
@@ -44,8 +49,7 @@ async function registerFn(data: { email: string; password: string; firstName?: s
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || "Registration failed");
+    throw new Error(await reason(response, "Orchard couldn’t create the account. Try again in a minute."));
   }
 
   return response.json();
@@ -61,6 +65,12 @@ async function logoutFn(): Promise<void> {
 export function useAuth() {
   const queryClient = useQueryClient();
 
+  /** Somebody else is here now: nothing fetched for the last person stays, and their own is fetched. */
+  const arrive = (user: SafeUser | null) => {
+    queryClient.setQueryData(["/api/auth/user"], user);
+    queryClient.resetQueries({ predicate: (q) => !String(q.queryKey[0]).startsWith("/api/auth/") });
+  };
+
   const { data: user, isLoading } = useQuery<SafeUser | null>({
     queryKey: ["/api/auth/user"],
     queryFn: fetchUser,
@@ -70,23 +80,17 @@ export function useAuth() {
 
   const loginMutation = useMutation({
     mutationFn: loginFn,
-    onSuccess: (user) => {
-      queryClient.setQueryData(["/api/auth/user"], user);
-    },
+    onSuccess: arrive,
   });
 
   const registerMutation = useMutation({
     mutationFn: registerFn,
-    onSuccess: (user) => {
-      queryClient.setQueryData(["/api/auth/user"], user);
-    },
+    onSuccess: arrive,
   });
 
   const logoutMutation = useMutation({
     mutationFn: logoutFn,
-    onSuccess: () => {
-      queryClient.setQueryData(["/api/auth/user"], null);
-    },
+    onSuccess: () => arrive(null),
   });
 
   return {

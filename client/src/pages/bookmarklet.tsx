@@ -18,7 +18,7 @@ export default function BookmarkletPage() {
   const token = tokenData?.token || "";
   
   const bookmarkletCode = token 
-    ? `javascript:(function(){var d=document,s=d.createElement('script'),c='_eden_'+Date.now();window[c]=function(r){delete window[c];s.remove();var o=d.createElement('div');o.id='eden-toast';o.style.cssText='position:fixed;top:20px;right:20px;z-index:999999;padding:16px 20px;border-radius:12px;font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,0.3);transition:all 0.3s ease;'+(r.success?'background:#1a2e1a;color:#86efac;border:1px solid #22c55e40;':'background:#2e1a1a;color:#fca5a5;border:1px solid #ef444440;');o.innerHTML=r.success?'<strong>Saved to Orchard</strong><br><span style="opacity:0.8">'+r.item.title.slice(0,50)+'</span>':'<strong>Save failed</strong><br><span style="opacity:0.8">'+(r.error||'Unknown error')+'</span>';d.body.appendChild(o);setTimeout(function(){o.style.opacity='0';setTimeout(function(){o.remove()},300)},3000)};s.src='${origin}/api/bookmarklet/save?token=${token}&callback='+c+'&url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(d.title);d.body.appendChild(s)})();`
+    ? `javascript:(function(){var d=document,s=d.createElement('script'),c='_eden_'+Date.now();window[c]=function(r){delete window[c];s.remove();var o=d.createElement('div');o.id='eden-toast';o.style.cssText='position:fixed;top:20px;right:20px;z-index:999999;padding:16px 20px;border-radius:12px;font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,0.3);transition:all 0.3s ease;'+(r.success?'background:#1a2e1a;color:#86efac;border:1px solid #22c55e40;':'background:#2e1a1a;color:#fca5a5;border:1px solid #ef444440;');o.innerHTML=r.success?'<strong>Saved to Orchard</strong><br><span style="opacity:0.8">'+r.item.title.slice(0,50)+'</span>':'<strong>Save failed</strong><br><span style="opacity:0.8">'+(r.error||'Unknown error')+'</span>';d.body.appendChild(o);setTimeout(function(){o.style.opacity='0';setTimeout(function(){o.remove()},300)},3000)};s.src='${origin}/api/bookmarklet/save?token=${token}&callback='+c+'&url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(d.title);s.onerror=function(){delete window[c];s.remove();alert('This page doesn\\'t allow the Orchard button. Copy its link and paste it into Orchard.')};d.body.appendChild(s)})();`
     : "";
 
   const handleCopy = async () => {
@@ -48,7 +48,7 @@ export default function BookmarkletPage() {
         <div className="max-w-2xl mx-auto space-y-8">
           <div className="text-center space-y-4">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-destructive/20 border border-destructive/30">
-              <AlertCircle className="w-8 h-8 text-destructive" />
+              <AlertCircle className="w-8 h-8 text-destructive-text" />
             </div>
             <h1 className="font-serif text-4xl">Sign In Required</h1>
             <p className="text-muted-foreground text-lg">
@@ -69,7 +69,7 @@ export default function BookmarkletPage() {
         <div className="max-w-2xl mx-auto space-y-8">
           <div className="text-center space-y-4">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-destructive/20 border border-destructive/30">
-              <AlertCircle className="w-8 h-8 text-destructive" />
+              <AlertCircle className="w-8 h-8 text-destructive-text" />
             </div>
             <h1 className="font-serif text-4xl">Error Loading Token</h1>
             <p className="text-muted-foreground text-lg">
@@ -114,7 +114,7 @@ export default function BookmarkletPage() {
                 title="Drag me to your bookmarks bar!"
                 data-testid="link-bookmarklet-drag"
               >
-                <GripVertical className="w-4 h-4 opacity-60" />
+                <GripVertical className="w-4 h-4" aria-hidden="true" />
                 <Bookmark className="w-4 h-4" />
                 Save to Orchard
               </a>
@@ -151,7 +151,7 @@ export default function BookmarkletPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="relative">
-              <pre className="p-4 bg-muted/50 rounded-xl text-xs overflow-x-auto max-h-32 font-mono text-muted-foreground">
+              <pre tabIndex={0} role="region" aria-label="Bookmarklet code" className="p-4 bg-muted/50 rounded-xl text-xs overflow-x-auto max-h-32 font-mono text-muted-foreground">
                 {bookmarkletCode}
               </pre>
               <Button
@@ -186,7 +186,7 @@ export default function BookmarkletPage() {
         <Card className="border-destructive/30 bg-destructive/5">
           <CardContent className="pt-6">
             <div className="flex gap-3">
-              <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-destructive-text flex-shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <p className="font-medium text-sm">Keep your bookmarklet private</p>
                 <p className="text-sm text-muted-foreground">

@@ -6,6 +6,8 @@ import { authStorage, comparePasswords } from "./storage";
 import type { User } from "@shared/models/auth";
 import { atLimit, clientIp, take } from "../limits";
 import { DatabaseSessionStore } from "./sessionStore";
+import { isOn, registerGoogleRoutes } from "./google";
+import { welcome } from "./welcome";
 
 declare global {
   namespace Express {
@@ -51,7 +53,7 @@ export async function setupAuth(app: Express) {
         try {
           const user = await authStorage.getUserByEmail(email);
           if (!user || !(await comparePasswords(password, user.password))) {
-            return done(null, false, { message: "Invalid email or password" });
+            return done(null, false, { message: `That email and password don’t match.${isOn() ? " If you joined with Google, continue with Google." : ""}` });
           }
           return done(null, user);
         } catch (err) {
@@ -78,7 +80,7 @@ export async function setupAuth(app: Express) {
   app.post("/api/register", async (req, res, next) => {
     try {
       const { email, password, firstName, lastName } = req.body;
-      if (!email || !password) {
+      if (typeof email !== "string" || !email || !password) {
         return res.status(400).json({ message: "Email and password are required" });
       }
       if (typeof password !== "string" || password.length < 8) {
@@ -88,12 +90,12 @@ export async function setupAuth(app: Express) {
         return res.status(429).json({ message: "Too many new accounts from here. Try again in an hour." });
       }
 
-      const existing = await authStorage.getUserByEmail(email);
-      if (existing) {
-        return res.status(400).json({ message: "Email already registered" });
+      if (await authStorage.isEmailTaken(email)) {
+        return res.status(400).json({ message: "That email already has an account. Sign in instead." });
       }
 
       const user = await authStorage.createUser({ email, password, firstName, lastName });
+      welcome(user.id);
       req.login(user, (err) => {
         if (err) return next(err);
         const { password: _, ...safeUser } = user;
@@ -123,6 +125,8 @@ export async function setupAuth(app: Express) {
       });
     })(req, res, next);
   });
+
+  registerGoogleRoutes(app);
 
   // Logout
   app.post("/api/logout", (req, res) => {

@@ -18,6 +18,8 @@ export const users = sqliteTable("users", {
   lastName: text("last_name"),
   profileImageUrl: text("profile_image_url"),
   apiToken: text("api_token").unique(),
+  /** Google's own id for the person ("sub"), for an account made with Google. */
+  googleId: text("google_id").unique(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()),
 });

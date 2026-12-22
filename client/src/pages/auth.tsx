@@ -1,148 +1,146 @@
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import "@/components/reader/reader.css";
+import "@/components/front/front.css";
+import { FrontBar } from "@/components/front/FrontBar";
+import { Specimen } from "@/components/front/Specimen";
+import { useTheme } from "@/components/ThemeProvider";
 import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { SIGNED_IN_KEY } from "@/lib/signedIn";
+
+export type AuthMode = "sign-in" | "sign-up";
 
 interface AuthPageProps {
-  onBack?: () => void;
+  mode: AuthMode;
+  onMode: (mode: AuthMode) => void;
+  onBack: () => void;
 }
 
-export default function AuthPage({ onBack }: AuthPageProps) {
-  const [isLogin, setIsLogin] = useState(true);
+/** Why Google sent someone back without signing them in (server/auth/google.ts). */
+const PROBLEMS: Record<string, string> = {
+  google: "Google sign-in didn’t finish. Try again, or use your email.",
+  email_taken: "That email already has an Orchard password. Sign in with it here.",
+  limit: "Too many new accounts from here. Try again in an hour.",
+};
+const cameBackWith = () => PROBLEMS[new URLSearchParams(window.location.search).get("problem") ?? ""] ?? null;
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
+export default function AuthPage({ mode, onMode, onBack }: AuthPageProps) {
+  const { holdTheme } = useTheme();
+  const { login, register } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { login, register } = useAuth();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(cameBackWith);
+  const [shown, setShown] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { data: methods } = useQuery<{ google: boolean }>({ queryKey: ["/api/auth/methods"], staleTime: Infinity });
+  const isNew = mode === "sign-up";
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useLayoutEffect(() => {
+    holdTheme("light");
+    window.scrollTo(0, 0);
+    return () => holdTheme(null);
+  }, [holdTheme]);
+
+  useEffect(() => {
+    document.title = isNew ? "Create an account · Orchard" : "Sign in · Orchard";
+    heading.current?.focus({ preventScroll: true });
+    return () => {
+      document.title = "Orchard: read what you save";
+    };
+  }, [isNew]);
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (sending) return;
     setError(null);
-    setIsSubmitting(true);
-
+    setSending(true);
     try {
-      if (isLogin) {
-        await login({ email, password });
-      } else {
-        await register({ email, password, firstName, lastName });
-      }
+      await (isNew ? register : login)({ email, password });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setIsSubmitting(false);
+      // fetch rejects with a TypeError when the server can't be reached.
+      setError(err instanceof Error && !(err instanceof TypeError) ? err.message : "Couldn’t reach Orchard. Check your connection and try again.");
+      setSending(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md"
-      >
-        {onBack && (
-          <Button variant="ghost" onClick={onBack} className="mb-6 -ml-2">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
-        )}
-
-        <div className="text-center mb-8">
-          <h1 className="font-serif text-4xl mb-2">orchard</h1>
-          <p className="text-muted-foreground">Your second brain, powered by AI</p>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{isLogin ? "Sign In" : "Create Account"}</CardTitle>
-            <CardDescription>
-              {isLogin
-                ? "Enter your credentials to access your knowledge base"
-                : "Start organizing your knowledge today"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {!isLogin && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">First Name</Label>
-                    <Input
-                      id="firstName"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                      placeholder="John"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">Last Name</Label>
-                    <Input
-                      id="lastName"
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
-                      placeholder="Doe"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  required
-                  minLength={isLogin ? undefined : 8}
-                />
-              </div>
-
-              {error && (
-                <p className="text-sm text-destructive">{error}</p>
-              )}
-
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                {isLogin ? "Sign In" : "Create Account"}
-              </Button>
-            </form>
-
-            <div className="mt-4 text-center text-sm">
-              <button
-                type="button"
-                className="text-muted-foreground hover:text-foreground transition-colors"
-                onClick={() => {
-                  setIsLogin(!isLogin);
-                  setError(null);
-                }}
-              >
-                {isLogin ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
+    <div className="reader-page front front-auth">
+      <FrontBar onHome={onBack} />
+      <main className="auth">
+        <div className="auth-form">
+          <h1 ref={heading} tabIndex={-1}>
+            {isNew ? "Create an account" : "Sign in"}
+          </h1>
+          {methods?.google && (
+            <>
+              <a className="front-button is-line google" href="/api/auth/google" onClick={() => localStorage.setItem(SIGNED_IN_KEY, "1")}>
+                <GoogleMark />
+                Continue with Google
+              </a>
+              <p className="auth-or">or</p>
+            </>
+          )}
+          <form onSubmit={submit}>
+            <label htmlFor="email">Email</label>
+            <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label htmlFor="password">Password</label>
+            <div className="auth-password">
+              <input
+                id="password"
+                type={shown ? "text" : "password"}
+                autoComplete={isNew ? "new-password" : "current-password"}
+                required
+                minLength={isNew ? 8 : undefined}
+                aria-describedby={isNew ? "password-rule" : undefined}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button type="button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)}>
+                {shown ? "Hide" : "Show"}
               </button>
             </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+            {isNew && (
+              <p id="password-rule" className="auth-rule">
+                At least 8 characters
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="auth-error">
+                {error}
+              </p>
+            )}
+            <button type="submit" className="front-button" disabled={sending}>
+              {sending ? (isNew ? "Creating…" : "Signing in…") : isNew ? "Create an account" : "Sign in"}
+            </button>
+          </form>
+          <p className="auth-switch">
+            {isNew ? "Already have an account?" : "New here?"}{" "}
+            <button
+              type="button"
+              className="front-link"
+              onClick={() => {
+                setError(null);
+                onMode(isNew ? "sign-in" : "sign-up");
+              }}
+            >
+              {isNew ? "Sign in" : "Create an account"}
+            </button>
+          </p>
+        </div>
+        <Specimen />
+      </main>
     </div>
   );
 }

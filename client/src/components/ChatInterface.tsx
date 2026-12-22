@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X, Send, Loader2, User, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useReturnFocus } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEden } from "@/lib/store";
 import { apiRequest } from "@/lib/queryClient";
@@ -15,11 +17,7 @@ export function ChatInterface() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (isChatOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [isChatOpen]);
+  const { remember, onCloseAutoFocus } = useReturnFocus();
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -88,37 +86,32 @@ export function ChatInterface() {
     inputRef.current?.focus();
   };
 
-  if (!isChatOpen) return null;
-
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 bg-background/80 backdrop-blur-md"
-        onClick={() => setIsChatOpen(false)}
-      >
-        <motion.div
-          initial={{ opacity: 0, x: "100%" }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: "100%" }}
-          transition={{ type: "spring", damping: 25, stiffness: 200 }}
-          className="absolute right-0 top-0 bottom-0 w-full max-w-lg glass border-l border-border/30 flex flex-col"
-          onClick={(e) => e.stopPropagation()}
+    <DialogPrimitive.Root open={isChatOpen} onOpenChange={setIsChatOpen}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Content
+          className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-border bg-card focus:outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right motion-reduce:animate-none"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            inputRef.current?.focus();
+          }}
+          onCloseAutoFocus={onCloseAutoFocus}
         >
+          {remember}
           <header className="flex items-center justify-between p-4 border-b border-border/30">
             <div>
-              <h2 className="font-serif text-xl">Ask Orchard</h2>
-              <p className="text-xs text-muted-foreground">
+              <DialogPrimitive.Title className="font-serif text-xl">Ask Orchard</DialogPrimitive.Title>
+              <DialogPrimitive.Description className="text-xs text-muted-foreground">
                 Query your saved knowledge
-              </p>
+              </DialogPrimitive.Description>
             </div>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setIsChatOpen(false)}
               className="rounded-xl"
+              aria-label="Close"
               data-testid="button-chat-close"
             >
               <X className="w-5 h-5" />
@@ -150,7 +143,7 @@ export function ChatInterface() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-4" role="log" aria-label="Conversation">
                 {chatMessages.map((message) => (
                   <motion.div
                     key={message.id}
@@ -209,7 +202,8 @@ export function ChatInterface() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask about your knowledge..."
-                className="flex-1 h-11 rounded-xl bg-muted/50 border-border/50"
+                aria-label="Your question"
+                className="flex-1 h-11 rounded-xl bg-muted/50"
                 disabled={isLoading}
                 data-testid="input-chat"
               />
@@ -218,14 +212,15 @@ export function ChatInterface() {
                 size="icon"
                 className="h-11 w-11 rounded-xl shrink-0"
                 disabled={!input.trim() || isLoading}
+                aria-label="Send"
                 data-testid="button-chat-send"
               >
                 <Send className="w-4 h-4" />
               </Button>
             </div>
           </form>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
