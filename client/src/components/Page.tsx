@@ -43,7 +43,7 @@ export function Pick<T extends string | null>({ label, options, picked, onPick, 
           type="button"
           aria-pressed={picked(option.value)}
           onClick={() => onPick(option.value)}
-          className={`min-h-11 min-w-6 underline decoration-transparent decoration-2 underline-offset-[7px] transition-colors aria-pressed:decoration-current ${claude ? "text-claude hover:decoration-current" : "text-quiet hover:text-foreground aria-pressed:text-foreground"}`}
+          className={`min-h-11 min-w-6 text-start underline decoration-transparent decoration-2 underline-offset-[7px] transition-colors aria-pressed:decoration-current ${claude ? "text-claude hover:decoration-current" : "text-quiet hover:text-foreground aria-pressed:text-foreground"}`}
         >
           {option.label}
         </button>

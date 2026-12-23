@@ -69,7 +69,7 @@ export default function AppLayout() {
   return (
     // People who ask their system for less motion get none of the slides and scales.
     <MotionConfig reducedMotion="user">
-    <SidebarProvider style={sidebarStyle}>
+    <SidebarProvider style={sidebarStyle} defaultOpen={!document.cookie.includes("sidebar_state=false")}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:text-background"

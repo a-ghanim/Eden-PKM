@@ -131,6 +131,11 @@
   align-items: start;
   gap: 16px;
 }
+@media (min-width: 1000px) {
+  .saved-few {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .saved-small:focus-visible {
   outline: 2px solid var(--ink1);
   outline-offset: 3px;
