@@ -2,9 +2,6 @@ import type { HTMLAttributes, Ref } from "react";
 import { Globe, Image, FileText, MessageSquare, Play } from "lucide-react";
 import type { Saved, Shape } from "./things";
 
-/** What is on the screen at the start of Engelbart's demo. */
-const LIST = ["ORANGES", "APPLES", "BANANAS", "CARROTS", "SOUP", "NEWSPAPER", "LETTUCE", "FRENCH BREAD"];
-
 function Inside({ saved }: { saved: Saved }) {
   switch (saved.shape) {
     case "page":
@@ -20,11 +17,8 @@ function Inside({ saved }: { saved: Saved }) {
     case "video":
       return (
         <>
-          <ol>
-            {LIST.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ol>
+          <b>{saved.title}</b>
+          <span className="t-by">Douglas Engelbart, 1968</span>
           <span className="t-play">
             <Play />
           </span>
@@ -54,16 +48,6 @@ function Inside({ saved }: { saved: Saved }) {
           </span>
         </>
       );
-    case "tab":
-      return (
-        <>
-          <Globe />
-          <span>{saved.title}</span>
-          <i className="t-shut" />
-        </>
-      );
-    case "link":
-      return <span>fourmilab.ch/babbage/sketch.html</span>;
   }
 }
 
@@ -76,7 +60,7 @@ export function Thing({ saved, thingRef, ...rest }: { saved: Saved; thingRef?: R
   );
 }
 
-const MARKS: Record<Shape, typeof Globe> = { page: Globe, tab: Globe, link: Globe, video: Play, post: MessageSquare, picture: Image, file: FileText };
+const MARKS: Record<Shape, typeof Globe> = { page: Globe, video: Play, post: MessageSquare, picture: Image, file: FileText };
 
 /** The same thing once it is in the library: one line. */
 export function Row({ saved }: { saved: Saved }) {

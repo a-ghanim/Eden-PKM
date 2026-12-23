@@ -95,8 +95,10 @@
 .hero {
   position: relative;
   display: flex;
-  min-height: min(calc(100svh - 72px), 1000px);
-  padding-block: 64px 40px;
+  --top: 64px;
+  --h1: min(196px, (100vw - 2 * var(--edge) - 16px) / 8.65);
+  min-height: min(calc(100svh - 72px), max(52vw, 640px), 1000px);
+  padding-block: var(--top) 40px;
   border-bottom: 1px solid var(--rule-strong);
 }
 .hero-in {
@@ -104,12 +106,12 @@
   flex-direction: column;
 }
 .hero h1 {
-  font-size: min(196px, (100vw - 2 * var(--edge) - 16px) / 8.65);
+  font-size: var(--h1);
   line-height: 1;
   letter-spacing: -0.035em;
 }
 .hero-words {
-  max-width: 440px;
+  max-width: 410px;
   margin-top: auto;
 }
 .hero-lead {
@@ -157,7 +159,10 @@
   height: 100%;
   fill: none;
   stroke: var(--ink2);
-  stroke-width: 1.5;
+  stroke-width: 2;
+}
+.wires [data-lit] {
+  stroke-width: 3.5;
 }
 
 /* ---------- something saved, as it looks on a screen ---------- */
@@ -170,8 +175,13 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.thing[data-picked] {
-  box-shadow: 0 0 0 2px var(--ink1);
+.thing[data-picked],
+.thing[data-partner] {
+  outline: 2px solid var(--ink1);
+  outline-offset: 3px;
+}
+.thing[data-partner] {
+  outline-color: var(--ink2);
 }
 .front .thing p {
   margin: 0;
@@ -185,7 +195,7 @@
   height: 1.1em;
 }
 .thing.is-page {
-  width: 20em;
+  width: 18em;
   padding-bottom: 1em;
 }
 .t-address {
@@ -210,51 +220,30 @@
   padding-inline: 0.85em;
   font: 400 1em/1.4 var(--serif);
 }
-.thing.is-tab,
-.thing.is-link {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  width: max-content;
-  height: 2.6em;
-  padding-inline: 0.9em;
-  white-space: nowrap;
-}
-.thing.is-link span {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
-}
-.t-shut {
-  position: relative;
-  width: 0.7em;
-  height: 0.7em;
-  margin-inline-start: 0.8em;
-  background:
-    linear-gradient(45deg, transparent calc(50% - 0.6px), currentColor calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
-    linear-gradient(-45deg, transparent calc(50% - 0.6px), currentColor calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px));
-}
 .thing.is-video {
-  position: relative;
-  width: 18em;
+  width: 17em;
   aspect-ratio: 16 / 9;
   background: var(--ink1);
   color: var(--paper);
 }
-.thing.is-video ol {
-  margin: 0;
-  padding: 1em 0 0 2.6em;
-  font: 400 0.8em/1.38 ui-monospace, "SF Mono", Menlo, monospace;
-  letter-spacing: 0.06em;
+.front .thing.is-video b {
+  display: block;
+  padding: 0.75em 0.8em 0;
+  font: 500 1.25em/1.1 var(--serif);
+}
+.t-by {
+  display: block;
+  padding: 0.35em 1.2em 0;
+  font-size: 0.85em;
 }
 .t-play {
   position: absolute;
-  inset: 0;
-  margin: auto;
+  bottom: 1em;
+  left: 1em;
   display: grid;
   place-items: center;
-  width: 3.4em;
-  height: 3.4em;
+  width: 3.2em;
+  height: 3.2em;
   border-radius: 50%;
   background: var(--paper);
   color: var(--ink1);
@@ -270,7 +259,7 @@
   font-size: 0.85em;
 }
 .thing.is-post {
-  width: 15em;
+  width: 14em;
   padding: 0.9em 1em 0.8em;
 }
 .t-who,
@@ -301,7 +290,7 @@
   line-height: 1.3;
 }
 .thing.is-picture {
-  width: 15em;
+  width: 14em;
 }
 .thing.is-picture img {
   display: block;
@@ -385,30 +374,35 @@
   --side: max(var(--edge), (100vw - var(--wide)) / 2);
   position: absolute;
   bottom: 0;
-  left: calc(var(--side) + 500px);
+  left: calc(var(--side) + 470px);
   right: var(--side);
-  height: 63%;
+  top: calc(var(--top) + var(--h1) * 1.15);
 }
 .ground-words {
   position: absolute;
   z-index: 3;
-  top: 0;
-  right: 0;
+  bottom: var(--over, 62%);
   left: 0;
+  width: var(--span, 100%);
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 40px;
+  flex-direction: column;
+  gap: 8px;
 }
 /* Room for the longest one, so the page holds still. */
 .ground-words p {
   display: grid;
-  align-content: start;
+  align-content: end;
   gap: 4px;
-  min-height: 82px;
+  min-height: 100px;
   font-size: 15px;
   line-height: 1.4;
   color: var(--grey);
+}
+/* Something may come to rest behind the words: they stay readable over it. */
+.ground-words p > * {
+  width: fit-content;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--paper);
 }
 .ground-words b {
   font: 400 22px/1.3 var(--serif);
@@ -419,14 +413,13 @@
   font-weight: 500;
   color: var(--ink2);
 }
-.ground-words b.is-claude {
-  font: 500 17px/1.6 var(--sans);
-}
 .ground-words > div {
   display: flex;
+  align-self: flex-start;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--paper);
   flex: none;
   gap: 24px;
-  margin-top: -8px;
 }
 
 /* ---------- Claude's note over a word ---------- */
@@ -724,12 +717,24 @@ html:has(.reader-page) .front-answer.ask-answer {
   border-top: 1px solid var(--rule-strong);
 }
 .shelf li {
+  border-bottom: 1px solid var(--rule-strong);
+}
+.shelf button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px 24px;
-  padding-block: 14px;
-  border-bottom: 1px solid var(--rule-strong);
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+.shelf button:hover .shelf-title {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 .shelf-title {
   grid-column: 1 / -1;
@@ -917,7 +922,8 @@ html:has(.reader-page) .front-answer.ask-answer {
     column-gap: 32px;
   }
   .hero {
-    padding-block: 52px 32px;
+    --top: 52px;
+    padding-bottom: 32px;
   }
   .hero-words {
     max-width: 380px;
@@ -987,19 +993,18 @@ html:has(.reader-page) .front-answer.ask-answer {
   .hero-ground {
     left: calc(var(--edge) - 12px);
     right: calc(var(--edge) - 12px);
+    top: auto;
     bottom: 170px;
     height: 340px;
     border-bottom: 1px solid var(--rule-strong);
   }
   .ground-words {
     top: calc(100% + 12px);
+    bottom: auto;
     left: 12px;
     right: 12px;
-    flex-direction: column;
+    width: auto;
     gap: 4px;
-  }
-  .ground-words > div {
-    margin-top: 0;
   }
   .night-in {
     grid-template-columns: minmax(0, 1fr);
@@ -1038,7 +1043,7 @@ html:has(.reader-page) .front-answer.ask-answer {
     height: 60px;
   }
   .hero {
-    padding-block: 20px 456px;
+    padding-block: 20px 556px;
   }
   .pile {
     top: -60px;
@@ -1047,7 +1052,28 @@ html:has(.reader-page) .front-answer.ask-answer {
     left: 4px;
     right: 4px;
     bottom: 188px;
-    height: 256px;
+    height: 360px;
+  }
+  /* Two heaps side by side: each thing is narrower, so its words stay readable. */
+  .thing.is-page {
+    width: 14em;
+  }
+  .front .thing.is-page p {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .t-address,
+  .t-by {
+    font-size: 0.9em;
+  }
+  .thing.is-video {
+    width: 14.5em;
+  }
+  .front .thing.is-video b {
+    font-size: 1.1em;
+    white-space: nowrap;
   }
   .ground-words {
     left: 16px;

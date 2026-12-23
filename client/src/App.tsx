@@ -146,7 +146,7 @@ function MainRouter() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="dark">
+      <ThemeProvider>
         <EdenProvider>
           <TooltipProvider>
             <MainRouter />

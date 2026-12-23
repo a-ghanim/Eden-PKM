@@ -138,7 +138,7 @@ function PlatoReader({ kept, setKept, onSignUp }: { kept: boolean; setKept: (kep
           onMarkOpen={() => a.showToast("In your account this line is kept.", { label: "Remove", run: () => setKept(false) })}
         />
         <p className="after-text">
-          What you save gets the same help.{" "}
+          The pages you save get the same help.{" "}
           <button type="button" className="front-link" onClick={onSignUp}>
             Create an account
           </button>
@@ -316,11 +316,11 @@ export default function LandingPage({ onDemo, onSignUp, onSignIn }: LandingPageP
             <ul className="shelf">
               {SHELF.map((piece) => (
                 <li key={piece.title}>
-                  <span className="shelf-title">{piece.title}</span>
-                  <span className="shelf-by">
-                    {piece.from}
-                  </span>
-                  <span className="shelf-at">{piece.at}</span>
+                  <button type="button" onClick={() => onDemo(piece.url)}>
+                    <span className="shelf-title">{piece.title}</span>
+                    <span className="shelf-by">{piece.from}</span>
+                    <span className="shelf-at">{piece.at}</span>
+                  </button>
                 </li>
               ))}
             </ul>

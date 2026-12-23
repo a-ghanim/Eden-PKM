@@ -2,30 +2,59 @@ import { useEffect, useRef, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Thing } from "./Thing";
 import type { Bounds, Fall, Place, Pose } from "./fall";
-import { FILE, LINK, PAGE, PICTURE, POST, TAB, TIES, VIDEO, type Saved } from "./things";
+import { FILE, PAGE, PICTURE, POST, TIE, VIDEO, type Saved } from "./things";
 
-/** From left to right, each heap from the bottom up. */
-const WIDE: Saved[][] = [
-  [PAGE, TAB],
-  [PICTURE, POST],
-  [VIDEO, FILE, LINK],
+/** From left to right, each heap from the bottom up. The two that are tied always lie on top, where the line can be seen. */
+const WIDE: Saved[][] = [[PAGE], [VIDEO], [PICTURE, POST, FILE]];
+const MIDDLE: Saved[][] = [[PAGE], [POST, VIDEO]];
+const SMALL: Saved[][] = [
+  [PICTURE, PAGE],
+  [POST, VIDEO],
 ];
-const SMALL: Saved[][] = [[VIDEO, POST, TAB]];
 /** How far each one in a heap sits from the middle, as a share of the room it has. */
 const SLIP = [0, -0.5, 0.7];
+/** Air over a heap for the line. */
+const AIR = 56;
 
-/** Claude's line from one thing to another: out of the top of each, and over. */
-function wire(a: Pose, b: Pose): string {
+/** Whether a point lies on a thing, or just beside it. */
+function covers(p: Pose, x: number, y: number): boolean {
+  const [dx, dy] = [x - p.x, y - p.y];
+  const [cos, sin] = [Math.cos(p.turn), Math.sin(p.turn)];
+  return Math.abs(dx * cos + dy * sin) < p.w / 2 + 3 && Math.abs(dy * cos - dx * sin) < p.h / 2 + 3;
+}
+
+/** Where the line may leave a thing, best first, as shares of its size: the top, then the sides. `side` is 1 when the other one is to the right. */
+const EXITS = [[0.3, -0.5], [0, -0.5], [-0.3, -0.5], [0.45, -0.5], [-0.45, -0.5], [0.5, 0], [-0.5, 0], [0.5, -0.35], [-0.5, -0.35]];
+
+/** Claude's line from one thing to the other: out of an edge that can be seen on each, and over, but not through the words above. */
+function wire(a: Pose, b: Pose, all: Pose[], ceiling: number): string {
   const [l, r] = a.x < b.x ? [a, b] : [b, a];
   const end = (p: Pose, side: number) => {
-    const dx = p.w * 0.3 * side;
-    const dy = -p.h / 2;
-    return [p.x + dx * Math.cos(p.turn) - dy * Math.sin(p.turn), p.y + dx * Math.sin(p.turn) + dy * Math.cos(p.turn)];
+    const spots = EXITS.map(([sx, sy]) => {
+      const [dx, dy] = [sx * side * p.w, sy * p.h];
+      return [p.x + dx * Math.cos(p.turn) - dy * Math.sin(p.turn), p.y + dx * Math.sin(p.turn) + dy * Math.cos(p.turn)];
+    });
+    return spots.find(([x, y]) => !all.some((o) => o !== p && covers(o, x, y))) ?? spots[0];
   };
   const [x1, y1] = end(l, 1);
   const [x2, y2] = end(r, -1);
-  const top = Math.min(y1, y2) - 20 - Math.abs(x2 - x1) * 0.22;
-  return `M${x1} ${y1}C${x1} ${top} ${x2} ${top} ${x2} ${y2}`;
+  const high = Math.min(y1, y2);
+  const top = high - 20 - Math.abs(x2 - x1) * 0.22;
+  const over = high > ceiling ? Math.max(top, ceiling) : top;
+  return `M${x1} ${y1}C${x1} ${over} ${x2} ${over} ${x2} ${y2}`;
+}
+
+function useHeaps(): Saved[][] {
+  const small = useIsMobile();
+  const [middle, setMiddle] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 980px) and (max-width: 1199px)");
+    const read = () => setMiddle(query.matches);
+    read();
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, []);
+  return small ? SMALL : middle ? MIDDLE : WIDE;
 }
 
 /** Data saver, a slow line, or somebody who asked for less motion: the pile is simply there, and nothing more is fetched. */
@@ -45,24 +74,30 @@ const quiet = () =>
 function arrange(layer: HTMLElement, ground: HTMLElement, words: HTMLElement, things: HTMLElement[], heaps: Saved[][]): { places: Place[]; bounds: Bounds } {
   const outer = layer.getBoundingClientRect();
   const g = ground.getBoundingClientRect();
-  // The words stand over the ground on a wide window and under it on a narrow one. The wires need some air too.
-  const taken = (words.offsetTop < g.height ? words.offsetHeight : 0) + 56;
-  const gap = 12;
+  // On a wide window the words stand over the low heaps; on a narrow one they are under the ground.
+  const over = words.offsetTop < g.height;
+  const low = heaps.length > 2 ? heaps.length - 1 : heaps.length;
   const measure = (unit: number) => {
     layer.style.setProperty("--u", `${unit}px`);
     let n = 0;
     const sizes = heaps.map((heap) => heap.map(() => things[n++]).map((el) => ({ el, w: el.offsetWidth, h: el.offsetHeight })));
     const wide = sizes.map((h) => Math.max(...h.map((s) => s.w)));
-    const tall = Math.max(...sizes.map((h) => h.reduce((sum, s) => sum + s.h, 0)));
-    return { sizes, wide, tall, row: wide.reduce((a, b) => a + b, 0) + gap * (heaps.length - 1) };
+    const tall = sizes.map((h) => h.reduce((sum, s) => sum + s.h, 0));
+    return { sizes, wide, tall, row: wide.reduce((a, b) => a + b, 0) };
   };
   const first = measure(16);
-  const fit = Math.min(23, (16 * g.width * 0.98) / first.row, (16 * (g.height - taken)) / first.tall);
-  const { sizes, wide, row } = measure(Math.floor(fit * 4) / 4);
+  const under = g.height - AIR - (over ? words.offsetHeight : 0);
+  const fit = Math.min(23, (16 * g.width * 0.95) / first.row, (16 * g.height) / Math.max(...first.tall), (16 * under) / Math.max(...first.tall.slice(0, low)));
+  const { sizes, wide, tall, row } = measure(Math.floor(fit * 4) / 4);
   const floor = g.bottom - outer.top;
   const left = g.left - outer.left;
-  // One heap stands in the middle; several keep to the right.
-  let edge = left + (g.width - row) / (heaps.length > 1 ? 1 : 2);
+  const gap = (g.width - row) / (heaps.length - 1);
+  if (over) {
+    const lowTop = Math.max(...tall.slice(0, low)) + AIR;
+    words.style.setProperty("--over", `${lowTop}px`);
+    words.style.setProperty("--span", `${low < heaps.length ? g.width - wide[low] - gap : g.width}px`);
+  }
+  let edge = left;
   const places: Place[] = [];
   sizes.forEach((heap, i) => {
     let top = floor;
@@ -72,20 +107,20 @@ function arrange(layer: HTMLElement, ground: HTMLElement, words: HTMLElement, th
     });
     edge += wide[i] + gap;
   });
-  return { places, bounds: { left, right: left + g.width, floor } };
+  const w = words.getBoundingClientRect();
+  const said = { left: w.left - outer.left, right: w.right - outer.left - 30, bottom: w.bottom - outer.top };
+  return { places, bounds: { left, right: left + g.width, floor, words: over ? said : undefined } };
 }
 
 /** Everything saved and not yet opened. Press one to hear what it is, or throw it. */
 export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
-  const small = useIsMobile();
-  const groups = small ? SMALL : WIDE;
+  const groups = useHeaps();
   const all = groups.flat();
-  const ties = TIES.filter((pair) => pair.every((saved) => all.includes(saved)));
   const layer = useRef<HTMLDivElement>(null);
   const ground = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const things = useRef<(HTMLDivElement | null)[]>([]);
-  const wires = useRef<SVGSVGElement>(null);
+  const line = useRef<SVGPathElement>(null);
   const fall = useRef<Fall | null>(null);
   const turn = useRef(0);
   const [ready, setReady] = useState(false);
@@ -96,16 +131,16 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
     let live = true;
     let later = 0;
     let width = 0;
+    let ceiling = -Infinity;
     const tie = (poses: Pose[]) => {
-      ties.forEach(([a, b], n) => {
-        const [from, to] = [poses[all.indexOf(a)], poses[all.indexOf(b)]];
-        if (from && to) wires.current?.children[n]?.setAttribute("d", wire(from, to));
-      });
+      const [a, b] = TIE.pair.map((saved) => poses[all.indexOf(saved)]);
+      if (a && b) line.current?.setAttribute("d", wire(a, b, poses, ceiling));
     };
     const lay = () => {
       const els = things.current.filter((el): el is HTMLDivElement => el !== null);
       if (!layer.current || !ground.current || !words.current) return;
       const { places, bounds } = arrange(layer.current, ground.current, words.current, els, groups);
+      ceiling = bounds.words ? bounds.words.bottom + 4 : -Infinity;
       if (fall.current) return fall.current.drop(places, bounds);
       for (const p of places) p.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
       tie(places.map((p) => ({ ...p, turn: 0 })));
@@ -145,6 +180,7 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
     };
   }, [groups]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const partner = open && TIE.pair.includes(open) ? TIE.pair[open === TIE.pair[0] ? 1 : 0] : null;
   const next = () => {
     const i = turn.current++ % all.length;
     setOpen(all[i]);
@@ -160,18 +196,23 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
               <>
                 <b>{open.line}</b>
                 <span>{open.what}</span>
-                {open.tie && <span className="is-claude">{open.tie}</span>}
+                {partner && (
+                  <span className="is-claude">
+                    Goes with {partner.title}. {TIE.why}
+                  </span>
+                )}
               </>
-            ) : ties.length > 0 ? (
-              <b className="is-claude">Claude draws the line between two that go together.</b>
             ) : (
-              <b>Everything you saved and never opened.</b>
+              <>
+                <b>Saved, never opened.</b>
+                <span className="is-claude">Claude links the ones that go together.</span>
+              </>
             )}
           </p>
           <div>
             {open?.inDemo && (
               <button type="button" className="front-link" onClick={() => onOpen(open)}>
-                Read it in the demo
+                {open.shape === "page" ? "Read" : "Open"} it in the demo
               </button>
             )}
             <button type="button" className="front-link" onClick={next}>
@@ -186,13 +227,11 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
         </div>
       </div>
       <div ref={layer} className="pile" data-ready={ready || undefined} aria-hidden="true" data-testid="pile">
-        <svg ref={wires} className="wires">
-          {ties.map(([a]) => (
-            <path key={a.title} />
-          ))}
+        <svg className="wires">
+          <path ref={line} data-lit={partner ? true : undefined} />
         </svg>
         {all.map((saved, i) => (
-          <Thing key={saved.title} saved={saved} thingRef={(el) => (things.current[i] = el)} data-picked={open === saved || undefined} onClick={loose ? undefined : () => setOpen(saved)} />
+          <Thing key={saved.title} saved={saved} thingRef={(el) => (things.current[i] = el)} data-picked={open === saved || undefined} data-partner={partner === saved || undefined} onClick={loose ? undefined : () => setOpen(saved)} />
         ))}
       </div>
     </>

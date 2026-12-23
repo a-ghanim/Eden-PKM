@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./ways.css";
 import { Row } from "../stack/Thing";
-import { PAGE, PICTURE, TAB } from "../stack/things";
+import { PAGE, PICTURE, LETTER } from "../stack/things";
 
 /** How long one scene runs, and how far each starts behind the one before it. */
 const RUN = 4000;
@@ -20,7 +20,7 @@ function Hand({ children }: { children?: ReactNode }) {
 
 const LINK = "info.cern.ch/hypertext/WWW";
 /** These two scenes have room for a short title and nothing beside it. */
-const TITLE_ONLY = { ...TAB, from: "" };
+const TITLE_ONLY = { ...LETTER, from: "" };
 const BUG = { ...PICTURE, title: "First case of bug", from: "" };
 
 function Link() {
@@ -50,7 +50,7 @@ function Button() {
           <span>Maps</span>
           <span className="w-save">Save to Orchard</span>
         </div>
-        <b>{TAB.title}</b>
+        <b>{LETTER.title}</b>
         <i />
         <i />
         <i />
@@ -105,7 +105,7 @@ function Bookmarks() {
 }
 
 const WAYS = [
-  { name: "link", title: "A link", says: "To a page, a video or a post. Orchard keeps the words and drops the rest of the page.", Scene: Link },
+  { name: "link", title: "A link", says: "To a page, a post or a video. Orchard keeps a page’s words and drops the clutter. A video plays where you saved it.", Scene: Link },
   { name: "button", title: "A button in your browser", says: "Add it once. After that, one click on a computer saves most pages.", Scene: Button },
   { name: "file", title: "A screenshot or a file", says: "Paste it or drop it anywhere in your library. Claude copies the words out of pictures. PDF, HTML, Markdown and plain text work too.", Scene: File },
   { name: "bookmarks", title: "Your old bookmarks", says: "Upload your browser’s export file. Orchard takes the first 100 links.", Scene: Bookmarks },

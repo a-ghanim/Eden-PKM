@@ -1,5 +1,5 @@
 import { TUMBLED, STORY } from "@shared/sample";
-import { PAGE, PICTURE, POST, TAB, VIDEO } from "./stack/things";
+import { PAGE, PICTURE, POST, LETTER, VIDEO } from "./stack/things";
 import type { Block, Highlight } from "@shared/schema";
 
 const KEPT = "they will be hearers of many things and will have learned nothing";
@@ -12,7 +12,7 @@ export const LAST_WORD = "reply";
 
 /** The demo's own library (server/demo/index.ts), as it says it there. */
 export const SHELF = [
-  { ...TAB, at: "4 min left" },
+  { ...LETTER, at: "4 min left" },
   { ...VIDEO, at: "Video" },
   { ...PICTURE, at: "Picture" },
   { ...POST, at: "Post" },

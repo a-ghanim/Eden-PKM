@@ -1,6 +1,6 @@
 import type { Kind } from "@shared/schema";
 
-export type Shape = "page" | "tab" | "link" | "video" | "post" | "picture" | "file";
+export type Shape = "page" | "video" | "post" | "picture" | "file";
 
 /** Something saved, drawn the way it looks where it came from. All of them are real; what the demo holds is `inDemo`. */
 export interface Saved {
@@ -13,8 +13,6 @@ export interface Saved {
   /** What it is, said when it is picked up. */
   line: string;
   what: string;
-  /** Claude's words on how it goes with another one here: the same as in the demo (server/demo/index.ts). */
-  tie?: string;
   inDemo: boolean;
 }
 
@@ -28,26 +26,14 @@ export const PAGE: Saved = {
   what: "A page · CERN",
   inDemo: true,
 };
-export const TAB: Saved = {
-  shape: "tab",
+export const LETTER: Saved = {
+  shape: "page",
   kind: "article",
   title: "Darwin among the Machines",
   from: "Project Gutenberg",
   url: "https://www.gutenberg.org/ebooks/6173",
   line: "Machines are evolving faster than we are, says a letter to a newspaper.",
-  what: "An open tab · Samuel Butler, 1863",
-  tie: "Lovelace says a machine can’t begin anything. Butler, twenty years later, thinks it won’t have to.",
-  inDemo: true,
-};
-export const LINK: Saved = {
-  shape: "link",
-  kind: "article",
-  title: "Note G, on the Analytical Engine",
-  from: "Fourmilab",
-  url: "https://www.fourmilab.ch/babbage/sketch.html",
-  line: "What a computer can and can’t do, a century before there was one.",
-  what: "A link · Ada Lovelace, 1843",
-  tie: TAB.tie,
+  what: "A page · Samuel Butler, 1863",
   inDemo: true,
 };
 export const VIDEO: Saved = {
@@ -58,10 +44,8 @@ export const VIDEO: Saved = {
   url: "https://www.youtube.com/watch?v=yJDv-zdhzMY",
   line: "Douglas Engelbart shows the mouse and the link, in 1968.",
   what: "A video · YouTube",
-  tie: "Engelbart shows links between documents working, two decades before the web.",
   inDemo: true,
 };
-PAGE.tie = VIDEO.tie;
 export const POST: Saved = {
   shape: "post",
   kind: "post",
@@ -93,8 +77,5 @@ export const FILE: Saved = {
   inDemo: false,
 };
 
-/** The ones Claude ties together. */
-export const TIES: [Saved, Saved][] = [
-  [PAGE, VIDEO],
-  [TAB, LINK],
-];
+/** Two that Claude ties together, and its words on why: the same as in the demo (server/demo/index.ts). */
+export const TIE = { pair: [PAGE, VIDEO] as [Saved, Saved], why: "Engelbart shows links between documents working, two decades before the web." };
