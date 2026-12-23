@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { Sidebar, useSidebar } from "@/components/ui/sidebar";
+import { X } from "lucide-react";
+import { Sidebar, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { Button } from "@/components/ui/button";
 import { SavePocket } from "@/components/save/SavePocket";
 import { useAuth } from "@/hooks/use-auth";
 import { useEden } from "@/lib/store";
@@ -42,15 +45,25 @@ export function AppSidebar() {
   const [location] = useLocation();
   const { items, setIsChatOpen } = useEden();
   const { user, logout } = useAuth();
-  const { setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   useEffect(() => setOpenMobile(false), [location, setOpenMobile]);
 
   return (
     <Sidebar className="border-rule">
-      <div className="flex min-h-[57px] items-center px-6">
+      <div className="flex min-h-[57px] items-center justify-between pe-3 ps-6">
         <Link href="/" className="wordmark">
           Orchard
         </Link>
+        <div className="flex items-center text-quiet">
+          <ThemeToggle />
+          {isMobile ? (
+            <Button variant="ghost" size="icon" onClick={() => setOpenMobile(false)} aria-label="Close the menu">
+              <X />
+            </Button>
+          ) : (
+            <SidebarTrigger data-testid="button-sidebar-toggle" />
+          )}
+        </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-10 overflow-y-auto px-6 pb-6 pt-4">
         <SavePocket onOpen={() => setOpenMobile(false)} />

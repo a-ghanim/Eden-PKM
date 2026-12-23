@@ -52,15 +52,16 @@ Every ink reads at 4.5:1 or better on paper and on a sheet, in both themes. The 
 
 ## Parts
 
-- **Button**: ink on paper, and the other way round under the pointer. One filled button in view; the rest are lines or `.link`.
+- **Button**: ink on paper, and the other way round under the pointer. One filled button in view, besides Save; the rest are lines or `.link`.
 - **`.link`**: words that do something. Underlined, always.
 - **`Pick`**: words to choose from. The chosen one has a full underline. No pills, no chips.
-- **`SavedItemCard`**: a save, looking like what it is. The same things as the front page's pile.
+- **`SavedItemCard`**: a save, looking like what it is. The same things as the front page's pile. **`SavedSmall`** is the same save in a row of things that go together. A save is never a bare name in a list.
+- **`ItemsReady`**: around anything that speaks about what is saved. It says when the library is loading and when it didn't come.
 - **`Page`**: name, one line about it, what can be done, and the same margins everywhere.
 
 ### The pocket
 
-The Save button is the one toy inside. Your last three saves look out of it, they come up when the pointer is near, they duck when you press, they make room when you drag something over the window, and a new save drops in from above. It moves only when you do something. Nothing else inside the app gets to be this loud.
+The Save button is the one toy inside. Your last three saves look out of it, they come up when the pointer is near, they duck when you press, they make room when you drag something over the window, and a new save drops in from above. While the menu is out of sight, on a phone or put away, the same pocket stands small in the top bar, so Save is always in reach. It moves only when you do something. Nothing else inside the app gets to be this loud.
 
 ## Motion
 

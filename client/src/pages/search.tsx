@@ -1,10 +1,13 @@
+import { ItemsReady } from "@/components/ItemsReady";
 import { Page } from "@/components/Page";
 import { SearchInterface } from "@/components/SearchInterface";
 
 export default function SearchPage() {
   return (
     <Page title="Search">
-      <SearchInterface />
+      <ItemsReady>
+        <SearchInterface />
+      </ItemsReady>
     </Page>
   );
 }

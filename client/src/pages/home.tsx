@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ItemsReady } from "@/components/ItemsReady";
 import { Page, Pick } from "@/components/Page";
 import { Button } from "@/components/ui/button";
 import { SavedGrid } from "@/components/SavedItemCard";
@@ -11,7 +12,7 @@ export default function HomePage() {
   const { items, itemsLoaded, selectedKind, setSelectedKind, setIsCapturing } = useEden();
   const [all, setAll] = useState(false);
 
-  if (!itemsLoaded) return <Page title="Library"><span className="sr-only" role="status">Loading</span></Page>;
+  if (!itemsLoaded) return <Page title="Library"><ItemsReady>{null}</ItemsReady></Page>;
   if (items.length === 0) {
     return (
       <Page title="Nothing saved yet." note="Paste a link to anything, or drop a screenshot here. It waits until you have time.">
@@ -36,7 +37,7 @@ export default function HomePage() {
         kinds.length > 1 && (
           <Pick
             label="Show"
-            options={[{ value: null, label: "Everything" }, ...kinds.map(({ kind, label }) => ({ value: kind, label }))]}
+            options={[{ value: null, label: "All" }, ...kinds.map(({ kind, label }) => ({ value: kind, label }))]}
             picked={(kind) => picked === kind}
             onPick={setSelectedKind}
           />

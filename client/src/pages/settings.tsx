@@ -1,23 +1,26 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { Monitor, Moon, Sun } from "lucide-react";
-import { Page } from "@/components/Page";
+import { Page, Pick } from "@/components/Page";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTheme, type Choice } from "@/components/ThemeProvider";
 import { useEden } from "@/lib/store";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
-const LOOKS: { value: Choice; label: string; Icon: typeof Sun }[] = [
-  { value: "system", label: "Auto", Icon: Monitor },
-  { value: "light", label: "Light", Icon: Sun },
-  { value: "dark", label: "Dark", Icon: Moon },
+const LOOKS: { value: Choice; label: string }[] = [
+  { value: "system", label: "Auto" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 export default function SettingsPage() {
   const { choice, setChoice } = useTheme();
-  const { items, setItems } = useEden();
+  const { items, setItems, itemsLoaded } = useEden();
   const { toast } = useToast();
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState<"no" | "now" | "failed">("no");
+  const all = items.length === 1 ? "your one save" : `all ${items.length} saves`;
 
   // The library list holds no article text; the export asks for the saves whole.
   const handleExport = async () => {
@@ -42,14 +45,16 @@ export default function SettingsPage() {
   };
 
   const handleClearAll = async () => {
-    if (!window.confirm("Delete everything you saved? This cannot be undone.")) return;
+    setDeleting("now");
     try {
       await apiRequest("DELETE", "/api/items");
       queryClient.removeQueries({ queryKey: ["/api/items"] });
       setItems([]);
+      setDeleting("no");
+      setAsking(false);
       toast({ title: "Everything you saved is deleted." });
     } catch {
-      toast({ variant: "destructive", title: "Couldn't delete your saves.", description: "Try again in a moment." });
+      setDeleting("failed");
     }
   };
 
@@ -57,26 +62,15 @@ export default function SettingsPage() {
     <Page title="Settings">
       <div className="border-t border-rule-strong">
         <Part title="Look" note="Auto follows your computer or phone.">
-          <div role="radiogroup" aria-label="Look" className="flex flex-wrap gap-3">
-            {LOOKS.map(({ value, label, Icon }) => (
-              <label
-                key={value}
-                className="flex min-h-11 cursor-pointer items-center gap-2 border border-field px-4 text-[15px] font-medium transition-colors hover:border-foreground has-[:checked]:border-foreground has-[:checked]:bg-foreground has-[:checked]:text-background has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[3px] has-[:focus-visible]:outline-foreground"
-              >
-                <input type="radio" name="theme" value={value} checked={choice === value} onChange={() => setChoice(value)} className="sr-only" data-testid={`radio-theme-${value}`} />
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {label}
-              </label>
-            ))}
-          </div>
+          <Pick label="Look" options={LOOKS} picked={(look) => choice === look} onPick={setChoice} />
         </Part>
-        <Part title="Take it with you" note={`One file with everything you saved, ${items.length} so far, apart from pictures.`}>
+        <Part title="Take it with you" note={`One file with everything you saved${itemsLoaded ? `, ${items.length} so far` : ""}, apart from pictures.`}>
           <Button variant="outline" onClick={handleExport} data-testid="button-export">
             Download everything
           </Button>
         </Part>
         <Part title="Start over" note="Deletes everything you saved, and what Claude wrote about it. It can’t be undone.">
-          <Button variant="destructive" onClick={handleClearAll} disabled={!items.length} data-testid="button-clear-all">
+          <Button variant="destructive" onClick={() => setAsking(true)} disabled={!items.length} data-testid="button-clear-all">
             Delete everything
           </Button>
         </Part>
@@ -86,6 +80,34 @@ export default function SettingsPage() {
           </Link>
         </Part>
       </div>
+      <Dialog
+        open={asking}
+        onOpenChange={(open) => {
+          if (deleting === "now") return;
+          setAsking(open);
+          setDeleting("no");
+        }}
+      >
+        <DialogContent className="gap-6">
+          <DialogHeader>
+            <DialogTitle>Delete {all}?</DialogTitle>
+            <DialogDescription>What you kept and what Claude wrote go too. It can’t be undone.</DialogDescription>
+          </DialogHeader>
+          {deleting === "failed" && (
+            <p role="alert" className="text-[15px] text-danger">
+              Nothing was deleted: Orchard couldn’t be reached. Try again in a moment.
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={() => setAsking(false)} disabled={deleting === "now"}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleClearAll} disabled={deleting === "now"} data-testid="button-clear-all-confirm">
+              {deleting === "now" ? "Deleting…" : `Delete ${all}`}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

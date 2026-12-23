@@ -164,12 +164,12 @@ function Sidebar({ className, children }: { className?: string; children: React.
   }
 
   return (
-    <div className="group hidden md:block" data-state={state}>
+    <div className="group/side hidden md:block" data-state={state}>
       {/* Holds the sidebar's width in the page. */}
-      <div className="w-[var(--sidebar-width)] transition-[width] duration-200 ease-linear group-data-[state=collapsed]:w-0 motion-reduce:transition-none" />
+      <div className="w-[var(--sidebar-width)] transition-[width] duration-200 ease-linear group-data-[state=collapsed]/side:w-0 motion-reduce:transition-none" />
       <div
         className={cn(
-          "fixed inset-y-0 left-0 z-10 flex h-svh w-[var(--sidebar-width)] border-r bg-background transition-[left,visibility] duration-200 ease-linear group-data-[state=collapsed]:invisible group-data-[state=collapsed]:left-[calc(var(--sidebar-width)*-1)] motion-reduce:transition-none",
+          "fixed inset-y-0 left-0 z-10 flex h-svh w-[var(--sidebar-width)] border-r bg-background transition-[left,visibility] duration-200 ease-linear group-data-[state=collapsed]/side:invisible group-data-[state=collapsed]/side:left-[calc(var(--sidebar-width)*-1)] motion-reduce:transition-none",
           className
         )}
       >

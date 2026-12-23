@@ -1,6 +1,6 @@
 import type { Block, Kind } from "@shared/schema";
 import { blocksFromText, blocksToText, extractArticle, findMetaImage } from "./extract";
-import { extractContentFromFile } from "./files";
+import { extractContentFromFile, Unreadable } from "./files";
 import { AGENT, metaOf, readKnown } from "./known";
 import { BlockedUrlError, safeFetch } from "./safeFetch";
 
@@ -81,7 +81,7 @@ export async function readPage(url: string): Promise<Found> {
         console.log(`[URL] HTTP error ${response.status} for ${url}`);
         return {
           title: domain,
-          content: `Failed to fetch content from ${url} (HTTP ${response.status})`,
+          content: "",
           domain,
           favicon,
           blocks: [],
@@ -98,7 +98,7 @@ export async function readPage(url: string): Promise<Found> {
       if (type === "application/pdf" || PICTURE.test(type)) {
         const bytes = await readCapped(response, MAX_FILE_BYTES + 1);
         clearTimeout(timeoutId);
-        if (bytes.length > MAX_FILE_BYTES) throw new Error("This file is over 10 MB.");
+        if (bytes.length > MAX_FILE_BYTES) throw new Unreadable("This file is over 10 MB.");
         if (type !== "application/pdf") return { kind: "image", title: name, content: "", domain, favicon, blocks: [], picture: bytes };
         const file = await extractContentFromFile(bytes, name, type);
         return { title: file.title, content: file.content, domain, favicon };
@@ -178,7 +178,7 @@ export async function readPage(url: string): Promise<Found> {
         console.log(`[URL] Timeout fetching ${url}`);
         return {
           title: domain,
-          content: `Request timed out while fetching ${url}`,
+          content: "",
           domain,
           favicon,
           blocks: [],
@@ -187,8 +187,8 @@ export async function readPage(url: string): Promise<Found> {
       throw fetchError;
     }
   } catch (error) {
-    if (error instanceof BlockedUrlError) throw error;
+    if (error instanceof BlockedUrlError || error instanceof Unreadable) throw error;
     console.error(`[URL] Error extracting content from ${url}:`, error);
-    throw new Error(`Failed to extract content from URL: ${error instanceof Error ? error.message : "Unknown error"}`);
+    throw new Error("Orchard couldn’t open this page. Check the link, or try again later.");
   }
 }

@@ -124,6 +124,51 @@
   background: var(--ink1);
 }
 
+/* Small, in a row of things that go together. */
+.saved-few {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 260px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.saved-small:focus-visible {
+  outline: 2px solid var(--ink1);
+  outline-offset: 3px;
+}
+.saved-small .saved-top {
+  min-height: 38px;
+  padding-inline: 14px;
+}
+.saved-small .saved-picture img,
+.saved-small[data-kind="image"] .saved-picture img {
+  aspect-ratio: 16 / 9;
+}
+.saved-small .saved-play {
+  bottom: 10px;
+  left: 12px;
+  width: 34px;
+  height: 34px;
+}
+.saved-small .saved-play svg {
+  width: 13px;
+  height: 13px;
+}
+.saved-says {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 12px 14px 14px;
+  font: 500 20px/1.2 var(--serif);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.saved-small[data-kind="post"] .saved-says {
+  margin-top: 4px;
+  font: 400 17px/1.4 var(--sans);
+  letter-spacing: 0;
+}
+
 /* A player is dark in either theme. */
 .saved[data-kind="video"] {
   --ink1: var(--player-ink);

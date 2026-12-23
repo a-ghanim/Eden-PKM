@@ -756,7 +756,7 @@ html .reader-page .reader-wash:hover {
 /* ---------- last-read ---------- */
 .reader-page .last-read {
   position: relative;
-  background: var(--tint14);
+  background: var(--shade);
 }
 .reader-page .last-read::before {
   content: "";
@@ -765,7 +765,7 @@ html .reader-page .reader-wash:hover {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: var(--ink2);
+  background: var(--ink1);
 }
 
 /* ---------- tashkeel: the vowelled word in ink 2 underneath, the same word unmarked in ink 1 on top.

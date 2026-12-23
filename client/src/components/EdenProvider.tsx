@@ -25,11 +25,17 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
   const [isCapturing, setIsCapturing] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
-  const { data: cached = EMPTY, isSuccess: itemsLoaded } = useQuery<ItemSummary[]>({
+  const { data: list, isError, isFetching, refetch } = useQuery<ItemSummary[]>({
     queryKey: ["/api/items"],
     staleTime: 0,
     enabled,
+    // Signed out is an answer; anything else may pass.
+    retry: (failures, error) => failures < 2 && !error.message.startsWith("401"),
   });
+  const cached = list ?? EMPTY;
+  const itemsLoaded = list !== undefined;
+  const itemsFailed = !itemsLoaded && isError && !isFetching;
+  const reloadItems = useCallback(() => void refetch(), [refetch]);
   // A save whose delete is waiting on its Undo toast stays out of the list, whatever refetches it; and it
   // comes back the moment Undo (or a failed delete) lets go, even if the cached list did not change.
   const pendingVersion = useSyncExternalStore(subscribeDeletes, deletesVersion);
@@ -57,17 +63,6 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
     },
   });
 
-  const deleteItemMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await apiRequest("DELETE", `/api/items/${id}`);
-      return id;
-    },
-    onSuccess: (id) => {
-      queryClient.removeQueries({ queryKey: ["/api/items", id], exact: true });
-      queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
-    },
-  });
-
   const addItem = useCallback((item: SavedItem) => {
     queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
   }, [queryClient]);
@@ -75,10 +70,6 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
   const updateItem = useCallback((id: string, updates: Partial<SavedItem>) => {
     updateItemMutation.mutate({ id, updates });
   }, [updateItemMutation]);
-
-  const deleteItem = useCallback((id: string) => {
-    deleteItemMutation.mutate(id);
-  }, [deleteItemMutation]);
 
   const setItems = useCallback((newItems: ItemSummary[]) => {
     queryClient.setQueryData(["/api/items"], newItems);
@@ -96,6 +87,8 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
     () => ({
       items,
       itemsLoaded,
+      itemsFailed,
+      reloadItems,
       collections,
       concepts,
       chatMessages,
@@ -115,11 +108,12 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
       setIsChatOpen,
       addItem,
       updateItem,
-      deleteItem,
     }),
     [
       items,
       itemsLoaded,
+      itemsFailed,
+      reloadItems,
       collections,
       concepts,
       chatMessages,
@@ -133,7 +127,6 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
       setConcepts,
       addItem,
       updateItem,
-      deleteItem,
     ]
   );
 

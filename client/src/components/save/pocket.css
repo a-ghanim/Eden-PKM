@@ -33,6 +33,19 @@
   position: absolute;
   z-index: 0;
   inset: 0 0 22px;
+  /* They never show below the pocket. */
+  clip-path: inset(-200px -60px -20px);
+}
+.pocket-letter {
+  fill: currentColor;
+  stroke: none;
+  font: 500 26px/1 var(--serif);
+}
+.pocket-face {
+  fill: var(--sheet);
+  stroke: none;
+  font: 500 11px/1 var(--sans);
+  text-anchor: middle;
 }
 .pocket-things i {
   position: absolute;
@@ -112,6 +125,32 @@
 }
 .pocket:active .pocket-front {
   transform: translateY(2px);
+}
+
+/* In the top bar, it is no taller than the bar. */
+.pocket[data-small] {
+  width: 104px;
+  height: 46px;
+}
+.pocket[data-small] .pocket-front {
+  height: 34px;
+  font-size: 15px;
+}
+.pocket[data-small] .pocket-things {
+  inset: 0 0 12px;
+  clip-path: inset(-60px -20px -11px);
+}
+.pocket[data-small] .pocket-things i {
+  left: calc(50% + var(--x) * 0.5);
+  width: 27px;
+  height: 32px;
+  margin-inline-start: -13.5px;
+  transform: translate(0, calc(0px - var(--up) * 0.25)) rotate(var(--turn));
+}
+.pocket[data-small] .pocket-things i > b {
+  inset: 8px auto auto 8px;
+  width: 9px;
+  height: 9px;
 }
 
 /* Something is held over the window: they make room, and the pocket says what to do. */

@@ -54,7 +54,7 @@ import {
   type BlockRange,
   type SelectionInfo,
 } from "@/components/reader/lib";
-import { cancelDelete, commitDelete, holdDelete } from "@/components/reader/pendingDelete";
+import { deleteSave } from "@/components/reader/deleteSave";
 import { AssistProvider, useAssist } from "@/components/reader/assist/AssistProvider";
 import { AssistToast, Legend, NoteOverlay } from "@/components/reader/assist/parts";
 import { saveLastWord } from "@/components/reader/assist/store";
@@ -66,7 +66,6 @@ const STRINGS = {
   removed: "Passage removed",
   removeFailed: "Couldn't remove that passage.",
   undo: "Undo",
-  deleted: "Save deleted",
   keepFailed: "Couldn't keep that passage.",
   noteFailed: "Couldn't save the note.",
   tryAgain: "Try again",
@@ -193,7 +192,7 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
-  const { items, setItems } = useEden();
+  const { items } = useEden();
   const wide = useMinWidth(PANEL_MIN_VIEWPORT);
   // The panel is a side panel only where there is room for it beside the text.
   const sheetMode = isPhone || !wide;
@@ -898,42 +897,10 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
     toast({ title: STRINGS.linkCopied });
   };
 
-  const deleteSave = () => {
-    const snapshot = queryClient.getQueryData<ItemSummary[]>(["/api/items"]) ?? items;
-    const row = snapshot.find((other) => other.id === item.id);
+  const removeSave = () => {
     deletingRef.current = true;
     window.clearTimeout(saveTimer.current);
-    setItems(snapshot.filter((other) => other.id !== item.id));
-    // The server hears about it when the toast closes without Undo (or the page is hidden), never before.
-    holdDelete(item.id);
-    toast({
-      title: STRINGS.deleted,
-      duration: ACTION_TOAST_MS,
-      onOpenChange: (open) => {
-        if (!open) commitDelete(item.id);
-      },
-      action: (
-        <ToastAction
-          altText={STRINGS.undo}
-          onClick={() => {
-            // Once the delete has been sent there is nothing to undo (the toast is still fading out).
-            if (!cancelDelete(item.id)) return;
-            // Only this save comes back; the list is otherwise as it is now.
-            if (row) {
-              queryClient.setQueryData<ItemSummary[]>(["/api/items"], (old) =>
-                !old || old.some((other) => other.id === row.id)
-                  ? old
-                  : [...old, row].sort((a, b) => b.savedAt - a.savedAt),
-              );
-            }
-            openReader(setLocation, item.id);
-          }}
-          data-testid="button-toast-undo-delete"
-        >
-          {STRINGS.undo}
-        </ToastAction>
-      ),
-    });
+    deleteSave(item.id, () => openReader(setLocation, item.id));
     setLocation("/", { replace: true });
   };
 
@@ -1039,7 +1006,7 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
         onCopyLink={copyLink}
         onMarkRead={markReadWithUndo}
         onStartTop={startFromTop}
-        onDelete={deleteSave}
+        onDelete={removeSave}
         onAskArticle={() => openAsk(null)}
         onKeepParagraph={keepParagraph}
         onMenuCloseFocus={(e) => {

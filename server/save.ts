@@ -15,6 +15,8 @@ async function analyzeContentWithAI(userId: string, content: string, title: stri
   tags: string[];
   concepts: string[];
 }> {
+  // Only the link was kept: there is nothing to say anything about.
+  if (!content.trim()) return NOTHING_WRITTEN;
   if (!spendAi("analyze", userId)) {
     return NOTHING_WRITTEN;
   }

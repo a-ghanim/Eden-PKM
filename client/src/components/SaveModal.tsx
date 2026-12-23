@@ -27,8 +27,8 @@ interface Outcome {
 }
 type Event =
   | { type: "start"; total: number }
-  | { type: "item"; item: SavedItem }
-  | { type: "error"; url?: string; message: string }
+  | { type: "item"; item: SavedItem; index?: number }
+  | { type: "error"; url?: string; index?: number; message: string }
   | { type: "complete" | "connections" };
 
 /** Sends something to save and hands back what the server says, one event at a time. */
@@ -170,14 +170,31 @@ export function SaveModal() {
     const saved: SavedItem[] = [];
     const failed: Outcome[] = [];
     const totals = { links: links.length, files: files.length };
+    // What is still to be saved: it stays in the window, so Save tries it again.
+    const left = { links: new Set(links), files: new Set(files) };
+    /** A picture made smaller may have a new name. */
+    const sentAs = new Map<File, string>();
     const show = () => stop.current === mine && setSaving({ done: saved.length + failed.length, total: totals.links + totals.files });
     const hear = (part: "links" | "files") => (event: Event) => {
       if (event.type === "start") totals[part] = event.total;
       if (event.type === "item") {
         saved.push(event.item);
+        if (part === "links" && event.index !== undefined) left.links.delete(links[event.index]);
+        // A bookmarks file comes back as its links, so it is done once they start to come.
+        if (part === "files") {
+          const name = event.item.url.startsWith("file:///") ? decodeURIComponent(event.item.url.slice(8)) : null;
+          left.files.forEach((file) => (name === null ? /\.html?$/i.test(file.name) : (sentAs.get(file) ?? file.name) === name) && left.files.delete(file));
+        }
         void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
       }
-      if (event.type === "error") failed.push({ name: event.url ?? "", problem: event.message });
+      if (event.type === "error") {
+        failed.push({ name: event.url ?? "", problem: event.message });
+        // A link out of a bookmarks file.
+        if (part === "files" && /^https?:/.test(event.url ?? "")) {
+          left.links.add(event.url!);
+          left.files.forEach((file) => /\.html?$/i.test(file.name) && left.files.delete(file));
+        }
+      }
       show();
     };
     setProblems([]);
@@ -188,7 +205,9 @@ export function SaveModal() {
         const form = new FormData();
         for (const file of files) {
           try {
-            form.append("files", isPicture(file) ? await shrink(file) : file);
+            const sent = isPicture(file) ? await shrink(file) : file;
+            sentAs.set(file, sent.name);
+            form.append("files", sent);
           } catch (error) {
             totals.files--;
             failed.push({ name: file.name, problem: (error as Error).message });
@@ -221,8 +240,8 @@ export function SaveModal() {
     }
     if (!failed.length) return close();
     setSaving(null);
-    setText("");
-    setFiles([]);
+    setText(Array.from(left.links).join("\n"));
+    setFiles(files.filter((file) => left.files.has(file)));
     setProblems(failed);
   };
 
@@ -243,7 +262,7 @@ export function SaveModal() {
       {coming &&
         !open &&
         createPortal(
-          <div role="status" className="pointer-events-none absolute inset-3 z-50 grid place-items-center border-2 border-dashed border-foreground bg-background/95" data-testid="drop-anywhere">
+          <div role="status" className="pointer-events-none absolute inset-3 z-50 grid place-items-center border-2 border-dashed border-foreground bg-background" data-testid="drop-anywhere">
             <p className="title">Drop it to save it</p>
           </div>,
           document.getElementById("main")?.parentElement ?? document.body,
@@ -293,7 +312,8 @@ export function SaveModal() {
               className="sr-only"
               data-testid="input-save-files"
             />
-            <span className="font-medium text-foreground">Choose files</span>, or drop or paste them here. Screenshots, PDF, HTML, Markdown, plain text, or your browser’s bookmarks file.
+            <span className="font-medium text-foreground">Choose files</span>
+            <span className="[@media(pointer:coarse)]:hidden">, or drop or paste them here</span>. Screenshots, PDF, HTML, Markdown, plain text, or your browser’s bookmarks file.
           </label>
           {files.length > 0 && (
             <ul className="max-h-44 space-y-1 overflow-y-auto text-[15px]">

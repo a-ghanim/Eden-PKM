@@ -1,9 +1,7 @@
 import { useEffect } from "react";
-import { Route, Switch, useLocation } from "wouter";
-import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { Button } from "@/components/ui/button";
-import { useEden } from "@/lib/store";
+import { Link, Route, Switch, useLocation } from "wouter";
+import { SidebarProvider, SidebarTrigger, SidebarInset, useSidebar } from "@/components/ui/sidebar";
+import { SavePocket } from "@/components/save/SavePocket";
 import { AppSidebar } from "@/components/AppSidebar";
 import { SaveModal } from "@/components/SaveModal";
 import { DemoBar } from "@/components/DemoBar";
@@ -41,10 +39,26 @@ const PAGE_TITLES: Record<string, string> = {
   "/bookmarklet": "Save from any page",
 };
 
+/** While the menu is out of sight, on a phone or put away: the way back to it, and the pocket, small. */
+function TopBar() {
+  const { isMobile, state } = useSidebar();
+  if (!isMobile && state === "expanded") return null;
+  return (
+    <header className={TOP_BAR_CLASS}>
+      <div className="flex items-center gap-2">
+        <SidebarTrigger data-testid="button-sidebar-toggle" className="text-quiet" />
+        <Link href="/" className="wordmark">
+          Orchard
+        </Link>
+      </div>
+      <SavePocket small />
+    </header>
+  );
+}
+
 /** Everything behind the sign-in, apart from the reading page. The front page never downloads it. */
 export default function AppLayout() {
   const [location] = useLocation();
-  const { setIsCapturing } = useEden();
   useEffect(() => {
     document.title = `${PAGE_TITLES[location] ?? "Page not found"} · Orchard`;
   }, [location]);
@@ -65,16 +79,7 @@ export default function AppLayout() {
       <div className="flex h-screen w-full">
         <AppSidebar />
         <SidebarInset className="flex flex-col flex-1 bg-background">
-          <header className={TOP_BAR_CLASS}>
-            <SidebarTrigger data-testid="button-sidebar-toggle" className="text-quiet" />
-            <div className="flex items-center gap-2">
-              {/* The pocket is out of sight on a phone, so saving stays one tap away. */}
-              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11 md:hidden" onClick={() => setIsCapturing(true)} data-testid="button-save-top">
-                Save
-              </Button>
-              <ThemeToggle />
-            </div>
-          </header>
+          <TopBar />
           <DemoBar />
           <main id="main" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">
             <AppRouter />
