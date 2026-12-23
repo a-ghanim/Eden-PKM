@@ -4,6 +4,11 @@ import type { ItemSummary, SavedItem, Collection, Concept, ChatMessage, Kind, Up
 export interface EdenStore {
   /** The library list: every save without its text (see `ItemSummary`). */
   items: ItemSummary[];
+  /** The list has arrived, so an empty one means nothing is saved. */
+  itemsLoaded: boolean;
+  /** The list was asked for and never came. */
+  itemsFailed: boolean;
+  reloadItems: () => void;
   collections: Collection[];
   concepts: Concept[];
   chatMessages: ChatMessage[];
@@ -23,7 +28,6 @@ export interface EdenStore {
   setIsChatOpen: (open: boolean) => void;
   addItem: (item: SavedItem) => void;
   updateItem: (id: string, updates: UpdateSavedItem) => void;
-  deleteItem: (id: string) => void;
 }
 
 export const EdenContext = createContext<EdenStore | null>(null);

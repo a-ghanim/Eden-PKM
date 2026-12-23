@@ -7,7 +7,6 @@ import { openReader } from "@/lib/nav";
 import { useEden } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useTheme } from "@/components/ThemeProvider";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { ItemSummary } from "@shared/schema";
 
@@ -30,36 +29,21 @@ interface GraphLink extends d3.SimulationLinkDatum<GraphNode> {
   strength: number;
 }
 
-const tagColors: Record<string, string> = {};
-const colorPalette = [
-  "#6b8a7a",
-  "#7c9eb2",
-  "#b8a9c9",
-  "#d4a574",
-  "#9db4ab",
-  "#c9a9a9",
-  "#a9c9c4",
-  "#c4b896",
-];
+const LINES = { background: "var(--paper)", linkStroke: "var(--grey)", labelText: "var(--grey)", hoverStroke: "var(--ink1)" };
 
-function getTagColor(tag: string): string {
-  if (!tagColors[tag]) {
-    const index = Object.keys(tagColors).length % colorPalette.length;
-    tagColors[tag] = colorPalette[index];
-  }
-  return tagColors[tag];
-}
+/** One ink for every dot: a colour here meant only "the first tag". */
+const getTagColor = (_tag: string) => "var(--ink1)";
 
 // Filter chip component - defined outside to prevent hook issues
 function FilterChip({ label, mode, onClick, color }: { label: string; mode: FilterMode; onClick: () => void; color?: string }) {
   const getModeStyles = () => {
     if (mode === "include") {
-      return "bg-emerald-500/20 border-emerald-500/50 text-emerald-800 dark:text-emerald-300";
+      return "bg-foreground border-foreground text-background";
     }
     if (mode === "exclude") {
-      return "bg-rose-500/20 border-rose-500/50 text-rose-800 dark:text-rose-300";
+      return "border-field text-quiet line-through";
     }
-    return "bg-muted/50 border-border/50 text-muted-foreground hover:bg-muted hover:border-border";
+    return "bg-shade/50 border-rule text-quiet hover:bg-shade hover:border-rule";
   };
   
   const getModeIcon = () => {
@@ -72,7 +56,7 @@ function FilterChip({ label, mode, onClick, color }: { label: string; mode: Filt
     <button
       onClick={onClick}
       aria-label={mode === "neutral" ? label : `${label}, ${mode === "include" ? "included" : "excluded"}`}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-all duration-200 ${getModeStyles()}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-medium border transition-all duration-200 ${getModeStyles()}`}
       data-testid={`filter-chip-${label}`}
     >
       {color && mode === "neutral" && (
@@ -87,7 +71,6 @@ function FilterChip({ label, mode, onClick, color }: { label: string; mode: Filt
 export function KnowledgeGraph() {
   const { items } = useEden();
   const [, setLocation] = useLocation();
-  const { theme } = useTheme();
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -103,16 +86,8 @@ export function KnowledgeGraph() {
   const [domainFilters, setDomainFilters] = useState<FilterState>({});
   const [conceptFilters, setConceptFilters] = useState<FilterState>({});
   
-  // Theme-aware colors
-  const isDark = theme === "dark";
-  const colors = {
-    background: isDark ? "hsl(0, 0%, 8%)" : "hsl(40, 20%, 96%)",
-    gridDot: isDark ? "hsl(0, 0%, 15%)" : "hsl(40, 10%, 80%)",
-    linkStroke: isDark ? "hsl(0, 0%, 45%)" : "hsl(40, 6%, 52%)",
-    labelText: isDark ? "hsl(0, 0%, 70%)" : "hsl(40, 10%, 35%)",
-    hoverStroke: isDark ? "white" : "hsl(40, 10%, 20%)",
-  };
-  
+  const colors = LINES;
+
   // Extract unique values from items
   const allTags = useMemo(() => [...new Set(items.flatMap(item => item.tags))].sort(), [items]);
   const allDomains = useMemo(() => [...new Set(items.map(item => item.domain))].sort(), [items]);
@@ -316,8 +291,8 @@ export function KnowledgeGraph() {
       .attr("text-anchor", "middle")
       .attr("dy", (d) => d.size + 14)
       .attr("fill", colors.labelText)
-      .attr("font-size", "10px")
-      .attr("font-family", "Inter, sans-serif")
+      .attr("font-size", "13px")
+      .attr("font-family", "var(--sans)")
       .attr("pointer-events", "none");
 
     nodeGroup
@@ -405,43 +380,20 @@ export function KnowledgeGraph() {
 
   if (items.length === 0) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col items-center justify-center py-24 text-center"
-      >
-        <div className="relative mb-8">
-          <div className="w-32 h-32 sphere-3d opacity-30" />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <svg className="w-12 h-12 text-foreground/20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <circle cx="12" cy="12" r="3" />
-              <circle cx="5" cy="6" r="2" />
-              <circle cx="19" cy="6" r="2" />
-              <circle cx="5" cy="18" r="2" />
-              <circle cx="19" cy="18" r="2" />
-              <line x1="12" y1="9" x2="12" y2="3" />
-              <line x1="9.5" y1="13.5" x2="6.5" y2="16.5" />
-              <line x1="14.5" y1="13.5" x2="17.5" y2="16.5" />
-            </svg>
-          </div>
-        </div>
-        <h1 className="font-serif text-2xl mb-3">Your knowledge graph awaits</h1>
-        <p className="text-muted-foreground max-w-sm">
-          Start saving content to visualize how your ideas connect.
-        </p>
-      </motion.div>
+      <div>
+        <h1 className="title">Graph</h1>
+        <p className="mt-4 text-[17px] text-quiet">Save a few things and the lines between them show up here.</p>
+      </div>
     );
   }
-
-  const uniqueTags = Array.from(new Set(items.flatMap((item) => item.tags))).slice(0, 6);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-serif text-3xl tracking-tight mb-1">Knowledge Graph</h1>
-          <p className="text-sm text-muted-foreground">
-            {filteredItems.length} of {items.length} nodes, {links.length} connections
+          <h1 className="title mb-3">Graph</h1>
+          <p className="text-[15px] text-quiet">
+            {filteredItems.length} of {items.length} saves, {links.length} lines between them
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -456,9 +408,7 @@ export function KnowledgeGraph() {
             <Filter className="w-4 h-4" />
             Filters
             {activeFilterCount > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[11px]">
-                {activeFilterCount}
-              </Badge>
+              <span>({activeFilterCount})</span>
             )}
           </Button>
           <div className="flex items-center gap-1">
@@ -485,49 +435,49 @@ export function KnowledgeGraph() {
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="bg-card border border-border/50 rounded-2xl p-4 shadow-sm">
+            <div className="bg-sheet border border-rule p-4">
               {/* Filter tabs */}
               <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-1">
+                <div className="flex items-center gap-1 bg-shade/50 p-1">
                   <button
                     aria-pressed={activeFilterTab === "tags"}
                     onClick={() => setActiveFilterTab("tags")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                      activeFilterTab === "tags" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-[15px] font-medium transition-all ${
+                      activeFilterTab === "tags" ? "bg-background text-foreground" : "text-quiet hover:text-foreground"
                     }`}
                     data-testid="tab-tags"
                   >
                     <Tag className="w-3.5 h-3.5" />
                     Tags
-                    <span className="text-xs">({allTags.length})</span>
+                    <span className="text-[13px]">({allTags.length})</span>
                   </button>
                   <button
                     aria-pressed={activeFilterTab === "domains"}
                     onClick={() => setActiveFilterTab("domains")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                      activeFilterTab === "domains" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-[15px] font-medium transition-all ${
+                      activeFilterTab === "domains" ? "bg-background text-foreground" : "text-quiet hover:text-foreground"
                     }`}
                     data-testid="tab-domains"
                   >
                     <Globe2 className="w-3.5 h-3.5" />
                     Domains
-                    <span className="text-xs">({allDomains.length})</span>
+                    <span className="text-[13px]">({allDomains.length})</span>
                   </button>
                   <button
                     aria-pressed={activeFilterTab === "concepts"}
                     onClick={() => setActiveFilterTab("concepts")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                      activeFilterTab === "concepts" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-[15px] font-medium transition-all ${
+                      activeFilterTab === "concepts" ? "bg-background text-foreground" : "text-quiet hover:text-foreground"
                     }`}
                     data-testid="tab-concepts"
                   >
                     <Lightbulb className="w-3.5 h-3.5" />
                     Concepts
-                    <span className="text-xs">({allConcepts.length})</span>
+                    <span className="text-[13px]">({allConcepts.length})</span>
                   </button>
                 </div>
                 {activeFilterCount > 0 && (
-                  <Button variant="ghost" size="sm" onClick={clearAllFilters} className="text-muted-foreground" data-testid="button-clear-filters">
+                  <Button variant="ghost" size="sm" onClick={clearAllFilters} className="text-quiet" data-testid="button-clear-filters">
                     <X className="w-3.5 h-3.5 mr-1" />
                     Clear all
                   </Button>
@@ -536,21 +486,21 @@ export function KnowledgeGraph() {
               
               {/* Search input */}
               <div className="relative mb-3">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-quiet" />
                 <input
                   type="text"
                   placeholder={`Search ${activeFilterTab}...`}
                   aria-label={`Search ${activeFilterTab}`}
                   value={filterSearch}
                   onChange={(e) => setFilterSearch(e.target.value)}
-                  className="w-full pl-9 pr-8 py-2 bg-muted/50 border border-input rounded-lg text-sm placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-all"
+                  className="w-full pl-9 pr-8 py-2 bg-shade/50 border border-field text-[15px] placeholder:text-quiet transition-all"
                   data-testid="input-filter-search"
                 />
                 {filterSearch && (
                   <button
                     aria-label="Clear search"
                     onClick={() => setFilterSearch("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-quiet hover:text-foreground transition-colors"
                     data-testid="button-clear-search"
                   >
                     <X className="w-4 h-4" />
@@ -558,18 +508,7 @@ export function KnowledgeGraph() {
                 )}
               </div>
               
-              {/* Filter hint */}
-              <div className="flex items-center gap-4 mb-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-muted-foreground" /> Click once to include
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" /> Included
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-rose-500" /> Excluded
-                </span>
-              </div>
+              <p className="mb-3 text-[14px] text-quiet">Press once to show only these, twice to leave them out.</p>
 
               {/* Filter chips */}
               <div className="max-h-[140px] overflow-y-auto">
@@ -584,7 +523,7 @@ export function KnowledgeGraph() {
                     />
                   ))}
                   {activeFilterTab === "tags" && filteredTags.length === 0 && (
-                    <span className="text-sm text-muted-foreground py-2">No tags matching "{filterSearch}"</span>
+                    <span className="text-[15px] text-quiet py-2">No tags matching "{filterSearch}"</span>
                   )}
                   {activeFilterTab === "domains" && filteredDomains.map(domain => (
                     <FilterChip
@@ -595,7 +534,7 @@ export function KnowledgeGraph() {
                     />
                   ))}
                   {activeFilterTab === "domains" && filteredDomains.length === 0 && (
-                    <span className="text-sm text-muted-foreground py-2">No domains matching "{filterSearch}"</span>
+                    <span className="text-[15px] text-quiet py-2">No domains matching "{filterSearch}"</span>
                   )}
                   {activeFilterTab === "concepts" && filteredConcepts.map(concept => (
                     <FilterChip
@@ -606,20 +545,19 @@ export function KnowledgeGraph() {
                     />
                   ))}
                   {activeFilterTab === "concepts" && filteredConcepts.length === 0 && (
-                    <span className="text-sm text-muted-foreground py-2">No concepts matching "{filterSearch}"</span>
+                    <span className="text-[15px] text-quiet py-2">No concepts matching "{filterSearch}"</span>
                   )}
                 </div>
               </div>
 
               {/* Active filters summary */}
               {activeFilterCount > 0 && (
-                <div className="mt-4 pt-3 border-t border-border/30">
+                <div className="mt-4 pt-3 border-t border-rule">
                   <div className="flex flex-wrap gap-2">
                     {Object.entries(tagFilters).filter(([_, mode]) => mode !== "neutral").map(([tag, mode]) => (
                       <Badge
                         key={`active-tag-${tag}`}
-                        variant="outline"
-                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-800 dark:text-emerald-300" : "border-rose-500/50 text-rose-800 dark:text-rose-300"}`}
+                        className={`${mode === "include" ? "border-foreground text-foreground" : "border-field text-quiet line-through"}`}
                       >
                         <Tag className="w-3 h-3 mr-1" />
                         {mode === "include" ? "+" : "−"}{tag}
@@ -635,8 +573,7 @@ export function KnowledgeGraph() {
                     {Object.entries(domainFilters).filter(([_, mode]) => mode !== "neutral").map(([domain, mode]) => (
                       <Badge
                         key={`active-domain-${domain}`}
-                        variant="outline"
-                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-800 dark:text-emerald-300" : "border-rose-500/50 text-rose-800 dark:text-rose-300"}`}
+                        className={`${mode === "include" ? "border-foreground text-foreground" : "border-field text-quiet line-through"}`}
                       >
                         <Globe2 className="w-3 h-3 mr-1" />
                         {mode === "include" ? "+" : "−"}{domain}
@@ -652,8 +589,7 @@ export function KnowledgeGraph() {
                     {Object.entries(conceptFilters).filter(([_, mode]) => mode !== "neutral").map(([concept, mode]) => (
                       <Badge
                         key={`active-concept-${concept}`}
-                        variant="outline"
-                        className={`${mode === "include" ? "border-emerald-500/50 text-emerald-800 dark:text-emerald-300" : "border-rose-500/50 text-rose-800 dark:text-rose-300"}`}
+                        className={`${mode === "include" ? "border-foreground text-foreground" : "border-field text-quiet line-through"}`}
                       >
                         <Lightbulb className="w-3 h-3 mr-1" />
                         {mode === "include" ? "+" : "−"}{concept}
@@ -676,17 +612,9 @@ export function KnowledgeGraph() {
 
       <div
         ref={containerRef}
-        className="relative h-[600px] rounded-2xl overflow-hidden border border-border/20"
+        className="relative h-[600px] overflow-hidden border border-rule"
         style={{ backgroundColor: colors.background }}
       >
-        <div
-          className="absolute inset-0 opacity-40"
-          style={{
-            backgroundImage: `radial-gradient(circle at 1px 1px, ${colors.gridDot} 1px, transparent 0)`,
-            backgroundSize: "20px 20px",
-          }}
-        />
-
         <svg
           ref={svgRef}
           className="absolute inset-0 w-full h-full"
@@ -695,32 +623,17 @@ export function KnowledgeGraph() {
           aria-label="Saved articles. Lines join articles that share a tag."
         />
 
-        {/* Legend */}
-        <div className="absolute bottom-4 left-4 glass rounded-xl px-4 py-3">
-          <div className="flex flex-wrap items-center gap-3">
-            {uniqueTags.map((tag) => (
-              <div key={tag} className="flex items-center gap-2">
-                <div
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: getTagColor(tag) }}
-                />
-                <span className="text-xs text-muted-foreground">{tag}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
         {/* Zoom level indicator */}
-        <div className="absolute bottom-4 right-4 glass rounded-xl px-3 py-1.5">
-          <span className="text-xs text-muted-foreground">
+        <div className="absolute bottom-4 right-4 bg-background border border-rule-strong px-3 py-1.5">
+          <span className="text-[13px] text-quiet">
             {Math.round(transform.k * 100)}%
           </span>
         </div>
         
         {/* Filter status overlay */}
         {activeFilterCount > 0 && (
-          <div className="absolute top-4 left-4 glass rounded-lg px-3 py-2">
-            <span className="text-xs text-muted-foreground">
+          <div className="absolute top-4 left-4 bg-background border border-rule-strong px-3 py-2">
+            <span className="text-[13px] text-quiet">
               Showing {filteredItems.length} of {items.length} items
             </span>
           </div>
@@ -733,7 +646,7 @@ export function KnowledgeGraph() {
             initial={{ opacity: 0, y: 10, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            className="fixed z-50 glass rounded-2xl p-4 w-80 border border-border/50 shadow-xl"
+            className="fixed z-50 bg-background border border-rule-strong p-4 w-80"
             style={{
               left: Math.min(hoveredPosition.x + 20, window.innerWidth - 340),
               top: Math.min(hoveredPosition.y - 20, window.innerHeight - 250),
@@ -741,20 +654,20 @@ export function KnowledgeGraph() {
           >
             <div className="flex items-start gap-3 mb-3">
               {hoveredNode.favicon ? (
-                <img src={hoveredNode.favicon} alt="" className="w-8 h-8 rounded-lg mt-0.5" />
+                <img src={hoveredNode.favicon} alt="" className="w-8 h-8 mt-0.5" />
               ) : (
-                <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center">
-                  <Globe className="w-4 h-4 text-muted-foreground" />
+                <div className="w-8 h-8 bg-shade flex items-center justify-center">
+                  <Globe className="w-4 h-4 text-quiet" />
                 </div>
               )}
               <div className="flex-1 min-w-0">
-                <h3 className="font-medium text-sm leading-snug line-clamp-2">{hoveredNode.title}</h3>
-                <p className="text-xs text-muted-foreground truncate mt-0.5">{hoveredNode.url}</p>
+                <h3 className="font-medium text-[15px] leading-snug line-clamp-2">{hoveredNode.title}</h3>
+                <p className="text-[13px] text-quiet truncate mt-0.5">{hoveredNode.url}</p>
               </div>
             </div>
 
             {hoveredNode.summary && (
-              <p className="text-xs text-muted-foreground mb-3 line-clamp-2">
+              <p className="text-[13px] text-quiet mb-3 line-clamp-2">
                 {hoveredNode.summary}
               </p>
             )}
@@ -763,22 +676,21 @@ export function KnowledgeGraph() {
               {hoveredNode.tags.slice(0, 4).map((tag) => (
                 <span
                   key={tag}
-                  className="px-2 py-0.5 text-[11px] rounded-full"
-                  style={{ backgroundColor: `${getTagColor(tag)}30` }}
+                  className="text-[13px] text-claude"
                 >
                   {tag}
                 </span>
               ))}
               {hoveredNode.tags.length > 4 && (
-                <span className="px-2 py-0.5 text-[11px] rounded-full bg-muted text-muted-foreground">
+                <span className="text-[13px] text-quiet">
                   +{hoveredNode.tags.length - 4}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">{hoveredNode.domain}</span>
-              <div className="flex items-center gap-1 text-accent">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="text-quiet">{hoveredNode.domain}</span>
+              <div className="flex items-center gap-1 text-foreground">
                 <ExternalLink className="w-3 h-3" />
                 <span>Click to view</span>
               </div>

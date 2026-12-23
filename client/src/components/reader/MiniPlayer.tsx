@@ -69,7 +69,7 @@ export function MiniPlayer(props: MiniPlayerProps) {
               variant="outline"
               size="sm"
               onClick={onBackToVoice}
-              className="pointer-events-auto rounded-md bg-popover border-popover-border"
+              className="pointer-events-auto bg-background border-rule"
               data-testid="button-back-to-voice"
             >
               {`Back to paragraph ${paragraph}`}
@@ -78,7 +78,7 @@ export function MiniPlayer(props: MiniPlayerProps) {
           <div
             role="group"
             aria-label="Listening"
-            className="pointer-events-auto flex items-center gap-1 max-w-[calc(100vw-1rem)] rounded-md bg-popover border border-popover-border p-1 font-sans tabular-nums"
+            className="pointer-events-auto flex items-center gap-1 max-w-[calc(100vw-1rem)] bg-background border border-rule p-1 font-sans tabular-nums"
           >
             <Button
               variant="ghost"
@@ -112,7 +112,7 @@ export function MiniPlayer(props: MiniPlayerProps) {
             >
               <SkipForward className="w-4 h-4" />
             </Button>
-            <span className="px-2 text-sm text-muted-foreground whitespace-nowrap" dir="ltr" data-testid="text-player-position">
+            <span className="px-2 text-sm text-quiet whitespace-nowrap" dir="ltr" data-testid="text-player-position">
               {isPhone
                 ? `${paragraph}/${paragraphs} · ${minutesLeft} min`
                 : `Paragraph ${paragraph} of ${paragraphs} · ${minutesLeft} min left`}
@@ -135,7 +135,7 @@ export function MiniPlayer(props: MiniPlayerProps) {
                 sideOffset={8}
                 role="group"
                 aria-label={STRINGS.speed}
-                className="w-auto p-1 rounded-xl flex flex-col gap-0.5 duration-100"
+                className="w-auto p-1 flex flex-col gap-0.5 duration-100"
                 onKeyDown={moveWithArrows}
                 data-testid="menu-player-speed"
               >

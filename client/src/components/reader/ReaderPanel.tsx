@@ -250,7 +250,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
   };
 
   const triggerClass =
-    "rounded-none bg-transparent px-3 py-3 h-auto border-b-2 border-transparent -mb-px data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-accent data-[state=active]:text-foreground";
+    "bg-transparent px-3 py-3 h-auto border-b-2 border-transparent -mb-px data-[state=active]:bg-transparent data-[state=active]:border-foreground data-[state=active]:text-foreground";
 
   return (
     <Tabs
@@ -259,8 +259,8 @@ export function ReaderPanel(props: ReaderPanelProps) {
       className="flex flex-col h-full min-h-0"
       data-testid="panel-reader"
     >
-      <div className="flex items-center justify-between gap-2 px-4 border-b border-border/30 shrink-0">
-        <TabsList className="h-auto bg-transparent p-0 justify-start gap-1 rounded-none">
+      <div className="flex items-center justify-between gap-2 px-4 border-b border-rule shrink-0">
+        <TabsList className="h-auto bg-transparent p-0 justify-start gap-1">
           <TabsTrigger value="kept" className={triggerClass} data-testid="tab-kept">
             {keptCount > 0 ? `${keptCount} kept` : "Kept"}
           </TabsTrigger>
@@ -282,7 +282,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
         <TabsContent value="kept" className="mt-0 p-4" data-testid="panel-kept">
           <h2 className="font-sans text-[15px] font-semibold mb-4">{STRINGS.keptHeading}</h2>
           {sorted.length === 0 ? (
-            <p className="text-sm text-muted-foreground" data-testid="text-kept-empty">
+            <p className="text-sm text-quiet" data-testid="text-kept-empty">
               {STRINGS.keptEmpty}
             </p>
           ) : (
@@ -292,25 +292,25 @@ export function ReaderPanel(props: ReaderPanelProps) {
                   <button
                     type="button"
                     onClick={() => onJump(h)}
-                    className="w-full text-start rounded-xl p-3 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                    className="w-full text-start p-3 hover:bg-shade/30 transition-colors"
                     data-testid={`row-kept-${h.id}`}
                   >
                     <p
                       dir="auto"
                       lang={partLang(h.text)}
-                      className="reader-kept-rule ps-3 font-reader text-lg leading-snug text-foreground line-clamp-6"
+                      className="reader-kept-rule ps-3 font-serif text-lg leading-snug text-foreground line-clamp-6"
                     >
                       {h.text}
                     </p>
                     {h.note && (
-                      <p dir="auto" lang={partLang(h.note)} className="mt-2 ps-3 font-sans text-sm text-muted-foreground">
+                      <p dir="auto" lang={partLang(h.note)} className="mt-2 ps-3 font-sans text-sm text-quiet">
                         {h.note}
                       </p>
                     )}
                     <p
                       dir={partLang(h.text) === "ar" ? "rtl" : "ltr"}
                       lang="en"
-                      className="mt-2 ps-3 font-sans text-xs text-muted-foreground tabular-nums text-start"
+                      className="mt-2 ps-3 font-sans text-xs text-quiet tabular-nums text-start"
                     >
                       {`Paragraph ${paragraphNumber(blocks, h.block)} · ${shortDate(h.createdAt)}`}
                     </p>
@@ -324,7 +324,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
         <TabsContent value="connected" className="mt-0 p-4" data-testid="panel-connected">
           <h2 className="font-sans text-[15px] font-semibold mb-4">{STRINGS.connectedHeading}</h2>
           {connected.length === 0 ? (
-            <p className="text-sm text-muted-foreground" data-testid="text-connected-empty">
+            <p className="text-sm text-quiet" data-testid="text-connected-empty">
               {STRINGS.connectedEmpty}
             </p>
           ) : (
@@ -334,14 +334,14 @@ export function ReaderPanel(props: ReaderPanelProps) {
                   <button
                     type="button"
                     onClick={() => onOpenItem(other.id)}
-                    className="w-full text-start flex items-start gap-3 rounded-xl p-3 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                    className="w-full text-start flex items-start gap-3 p-3 hover:bg-shade/30 transition-colors"
                     data-testid={`row-connected-${other.id}`}
                   >
                     {other.favicon ? (
                       <img
                         src={other.favicon}
                         alt=""
-                        className="w-4 h-4 mt-1 rounded shrink-0 object-contain"
+                        className="w-4 h-4 mt-1 shrink-0 object-contain"
                         onError={(e) => {
                           e.currentTarget.style.visibility = "hidden";
                         }}
@@ -353,15 +353,15 @@ export function ReaderPanel(props: ReaderPanelProps) {
                       <span
                         dir="auto"
                         lang={partLang(other.title)}
-                        className="block font-reader text-lg leading-snug text-foreground line-clamp-2"
+                        className="block font-serif text-lg leading-snug text-foreground line-clamp-2"
                       >
                         {other.title}
                       </span>
-                      <span className="mt-1 block font-sans text-xs text-muted-foreground truncate">
+                      <span className="mt-1 block font-sans text-xs text-quiet truncate">
                         <bdi lang={partLang(sourceName(other))}>{sourceName(other)}</bdi>
                       </span>
                       {reason && (
-                        <span dir="auto" lang={partLang(reason)} className="mt-1 block font-sans text-xs text-muted-foreground line-clamp-2">
+                        <span dir="auto" lang={partLang(reason)} className="mt-1 block font-sans text-xs text-quiet line-clamp-2">
                           {reason}
                         </span>
                       )}
@@ -373,10 +373,10 @@ export function ReaderPanel(props: ReaderPanelProps) {
           )}
           {item.tags.length > 0 && (
             <div className="mt-6" data-testid="list-reader-tags">
-              <h3 className="mb-2 text-xs font-medium text-muted-foreground">{STRINGS.tags}</h3>
+              <h3 className="mb-2 text-xs font-medium text-quiet">{STRINGS.tags}</h3>
               <div className="flex flex-wrap gap-2">
                 {item.tags.map((tag) => (
-                  <Badge key={tag} variant="secondary" dir="auto" lang={partLang(tag)} data-testid={`badge-tag-${tag}`}>
+                  <Badge key={tag} claude dir="auto" lang={partLang(tag)} data-testid={`badge-tag-${tag}`}>
                     #{tag}
                   </Badge>
                 ))}
@@ -411,7 +411,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
 
       {tab === "ask" && (
         <div
-          className={`flex min-h-0 shrink flex-col px-4 pt-3 ${hasTurns ? "border-t border-border/30" : ""} ${
+          className={`flex min-h-0 shrink flex-col px-4 pt-3 ${hasTurns ? "border-t border-rule" : ""} ${
             variant === "sheet" ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-4"
           }`}
           data-testid="footer-ask"
@@ -422,7 +422,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
               {summaryShown && (
                 <section className="mb-5">
                   <h2 className="font-sans text-[15px] font-semibold mb-1.5">{STRINGS.inShort}</h2>
-                  <p dir="auto" className="text-sm text-muted-foreground leading-relaxed line-clamp-3" data-testid="text-reader-summary">
+                  <p dir="auto" className={`text-[15px] leading-relaxed line-clamp-3 ${item.kind === "video" || item.kind === "post" ? "text-quiet" : "text-claude"}`} data-testid="text-reader-summary">
                     {item.summary}
                   </p>
                 </section>
@@ -431,7 +431,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
                 <>
                   <p
                     dir={arabicArticle ? "rtl" : "ltr"}
-                    className="mb-1 px-2 text-start text-sm text-muted-foreground"
+                    className="mb-1 px-2 text-start text-sm text-quiet"
                     data-testid="text-ask-intro"
                   >
                     <bdi dir="ltr">{STRINGS.askIntro}</bdi>
@@ -443,14 +443,14 @@ export function ReaderPanel(props: ReaderPanelProps) {
                           variant="ghost"
                           dir={arabicArticle ? "rtl" : "ltr"}
                           lang={arabicArticle ? "ar" : "en"}
-                          className={`h-auto w-full justify-start gap-3 rounded-lg px-2 py-2.5 text-start font-normal whitespace-normal focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 [@media(pointer:coarse)]:min-h-11 ${
-                            arabicArticle ? "font-reader text-base" : "text-sm"
+                          className={`h-auto w-full justify-start gap-3 px-2 py-2.5 text-start font-normal whitespace-normal [@media(pointer:coarse)]:min-h-11 ${
+                            arabicArticle ? "font-serif text-base" : "text-sm"
                           }`}
                           disabled={ask.checking || ask.busy}
                           onClick={() => sendStarter(starter)}
                           data-testid={`button-starter-${i + 1}`}
                         >
-                          <CornerDownRight className="text-muted-foreground rtl:-scale-x-100" aria-hidden="true" />
+                          <CornerDownRight className="text-quiet rtl:-scale-x-100" aria-hidden="true" />
                           <span>{starter}</span>
                         </Button>
                       </li>
@@ -458,7 +458,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
                   </ul>
                 </>
               ) : (
-                <p id="ask-unavailable" className="text-sm text-muted-foreground" data-testid="text-ask-unavailable">
+                <p id="ask-unavailable" className="text-sm text-quiet" data-testid="text-ask-unavailable">
                   {STRINGS.askUnavailable}
                 </p>
               )}
@@ -466,7 +466,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
           )}
 
           {hasTurns && unavailableShown && (
-            <p id="ask-unavailable" className="mb-2 text-sm text-muted-foreground" data-testid="text-ask-unavailable">
+            <p id="ask-unavailable" className="mb-2 text-sm text-quiet" data-testid="text-ask-unavailable">
               {STRINGS.askUnavailable}
             </p>
           )}
@@ -474,7 +474,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
           <div
             ref={composerRef}
             tabIndex={-1}
-            className="flex flex-col rounded-2xl border border-input bg-card focus:outline-none focus-within:border-ring"
+            className="flex flex-col border border-field bg-sheet focus:outline-none focus-within:border-foreground"
             data-testid="composer-ask"
           >
             {askPassage && (
@@ -486,7 +486,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
                 <p
                   dir="auto"
                   lang={partLang(askPassage.text)}
-                  className={`min-w-0 flex-1 truncate border-s-2 border-muted-foreground/40 ps-3 font-reader text-muted-foreground ${
+                  className={`min-w-0 flex-1 truncate border-s-2 border-quiet/40 ps-3 font-serif text-quiet ${
                     passageArabic ? "text-base" : "text-sm"
                   }`}
                 >
@@ -498,7 +498,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                      className="h-8 w-8 shrink-0 text-quiet hover:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                       onClick={clearPassage}
                       aria-label={STRINGS.clearPassage}
                       data-testid="button-ask-clear-passage"
@@ -532,7 +532,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
                 enterKeyHint="send"
                 disabled={!answersConnected}
                 maxLength={MAX_QUESTION}
-                className="max-h-[8.25rem] min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-2 py-1.5 text-base leading-6 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-base [@media(pointer:coarse)]:max-h-[8.75rem] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5"
+                className="max-h-[8.25rem] min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base leading-6 md:text-base [@media(pointer:coarse)]:max-h-[8.75rem] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5"
                 data-testid="input-ask-question"
               />
               {/* One button for Send and Stop, so focus stays put when it changes. */}
@@ -540,8 +540,8 @@ export function ReaderPanel(props: ReaderPanelProps) {
                 type={ask.busy ? "button" : "submit"}
                 variant={ask.busy || canSend ? "default" : "ghost"}
                 size="icon"
-                className={`shrink-0 rounded-md [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${
-                  ask.busy || canSend ? "" : "bg-muted text-muted-foreground disabled:opacity-100"
+                className={`shrink-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${
+                  ask.busy || canSend ? "" : "bg-shade text-quiet disabled:opacity-100"
                 }`}
                 disabled={ask.busy ? false : !canSend}
                 onClick={ask.busy ? (event) => stop(event) : undefined}
@@ -555,7 +555,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
               <p
                 id="ask-chars-left"
                 dir="ltr"
-                className="px-3.5 pb-2 text-end text-xs text-muted-foreground tabular-nums"
+                className="px-3.5 pb-2 text-end text-xs text-quiet tabular-nums"
                 data-testid="text-ask-chars-left"
               >
                 {charsLeft} left
@@ -564,7 +564,7 @@ export function ReaderPanel(props: ReaderPanelProps) {
           </div>
           </form>
           {waiting && ask.busy && (
-            <p className="mt-2 text-xs text-muted-foreground" data-testid="text-ask-hint">
+            <p className="mt-2 text-xs text-quiet" data-testid="text-ask-hint">
               {STRINGS.askWait}
             </p>
           )}
@@ -645,7 +645,7 @@ function AskTurnView({
     : ending === "failed" ? STRINGS.answerFailed
     : null;
   const actionClass =
-    "h-8 w-8 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
+    "h-8 w-8 text-quiet hover:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
   return (
     <article
       id={`ask-turn-article-${turn.id}`}
@@ -657,13 +657,13 @@ function AskTurnView({
       data-testid={`ask-turn-${index}`}
     >
       <div className="flex justify-end">
-        <div className="ask-question w-fit max-w-[85%] space-y-1.5 rounded-2xl bg-secondary px-4 py-2.5 text-secondary-foreground">
+        <div className="ask-question w-fit max-w-[85%] space-y-1.5 bg-shade px-4 py-2.5 text-foreground">
           {turn.passage && (
             <p
               dir="auto"
               lang={partLang(turn.passage)}
-              className={`font-reader leading-snug line-clamp-2 border-s-2 border-muted-foreground/40 ps-3 ${
-                passageArabic ? "text-base text-foreground/70" : "text-sm text-muted-foreground"
+              className={`font-serif leading-snug line-clamp-2 border-s-2 border-quiet/40 ps-3 ${
+                passageArabic ? "text-base text-foreground/70" : "text-sm text-quiet"
               }`}
             >
               {quoted(turn.passage)}
@@ -673,7 +673,7 @@ function AskTurnView({
             id={`ask-question-${turn.id}`}
             dir={questionArabic ? "rtl" : "ltr"}
             lang={partLang(turn.question)}
-            className={`break-words ${questionArabic ? "font-reader text-base font-semibold" : "text-sm font-medium"}`}
+            className={`break-words ${questionArabic ? "font-serif text-base font-semibold" : "text-sm font-medium"}`}
             data-testid={`text-ask-question-${index}`}
           >
             {turn.question}
@@ -693,7 +693,7 @@ function AskTurnView({
           // a line with an Arabic title stays left to right (and the other way round).
           dir={answerArabic ? "rtl" : "ltr"}
           lang={partLang(shownAnswer)}
-          className={`ask-answer font-reader max-w-[34rem] space-y-3 ${answerArabic ? "text-[1.1875rem] leading-[1.9]" : "text-lg leading-[1.7]"} ${
+          className={`ask-answer font-serif max-w-[34rem] space-y-3 ${answerArabic ? "text-[1.1875rem] leading-[1.9]" : "text-lg leading-[1.7]"} ${
             replaced ? "opacity-50" : ""
           }`}
           data-testid={`text-ask-answer-${index}`}
@@ -707,7 +707,7 @@ function AskTurnView({
           {[0, 1, 2].map((dot) => (
             <span
               key={dot}
-              className="h-1.5 w-1.5 rounded-[1px] bg-muted-foreground motion-safe:animate-pulse"
+              className="h-1.5 w-1.5 bg-quiet motion-safe:animate-pulse"
               style={{ animationDelay: `${dot * 200}ms` }}
             />
           ))}
@@ -757,7 +757,7 @@ function AskTurnView({
             </Tooltip>
           )}
           {copyFailed && (
-            <span dir="ltr" className="text-xs text-muted-foreground" data-testid={`text-ask-copy-failed-${index}`}>
+            <span dir="ltr" className="text-xs text-quiet" data-testid={`text-ask-copy-failed-${index}`}>
               {STRINGS.copyFailed}
             </span>
           )}
@@ -765,7 +765,7 @@ function AskTurnView({
       )}
       {note && (
         <div dir={noteArabic ? "rtl" : "ltr"} className="flex flex-wrap items-center gap-3">
-          <p dir="ltr" className="text-sm text-muted-foreground">{note}</p>
+          <p dir="ltr" className="text-sm text-quiet">{note}</p>
           {retryable && canRetry && (
             <Button
               variant="ghost"

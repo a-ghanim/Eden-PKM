@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { commitDeletes } from "@/components/reader/pendingDelete";
 import type { User } from "@shared/models/auth";
 
 type SafeUser = Omit<User, "password">;
@@ -26,6 +27,7 @@ async function fetchUser(): Promise<SafeUser | null> {
 }
 
 async function loginFn(data: { email: string; password: string }): Promise<SafeUser> {
+  await commitDeletes();
   const response = await fetch("/api/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -41,6 +43,7 @@ async function loginFn(data: { email: string; password: string }): Promise<SafeU
 }
 
 async function registerFn(data: { email: string; password: string; firstName?: string; lastName?: string }): Promise<SafeUser> {
+  await commitDeletes();
   const response = await fetch("/api/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -56,6 +59,7 @@ async function registerFn(data: { email: string; password: string; firstName?: s
 }
 
 async function logoutFn(): Promise<void> {
+  await commitDeletes();
   await fetch("/api/logout", {
     method: "POST",
     credentials: "include",

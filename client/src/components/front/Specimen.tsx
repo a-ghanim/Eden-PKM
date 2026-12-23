@@ -1,3 +1,4 @@
+import { AuthorInk } from "@/components/AuthorInk";
 import { useEffect, useState, type ReactNode } from "react";
 import { Row } from "./stack/Thing";
 import { PAGE, POST, VIDEO } from "./stack/things";
@@ -29,7 +30,7 @@ export function Noted({ note, children }: { note: string; children: ReactNode })
 export function InkKey() {
   return (
     <p className="ink-key">
-      <span className="k-author">Black is the author.</span> <span className="k-claude">Blue is Claude.</span>
+      <span className="k-author"><AuthorInk /> is the author.</span> <span className="k-claude">Blue is Claude.</span>
     </p>
   );
 }

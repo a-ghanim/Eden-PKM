@@ -159,6 +159,9 @@ export class MemStorage implements IStorage {
   }
 }
 
+/** What Orchard once wrote where Claude's summary belongs. Saves from then still hold it, and it is left out. */
+const FILLER = new Set(["Saved. Summaries are paused for now.", "Content saved for later reading.", "Content captured successfully. AI analysis unavailable."]);
+
 /**
  * Saved items live in the Durable Object's SQLite; collections and concepts stay in memory as before.
  * The object runs one request's synchronous code at a time, so a read followed by a write with no
@@ -166,7 +169,9 @@ export class MemStorage implements IStorage {
  */
 export class DbStorage extends MemStorage {
   private rowToItem(row: { data: unknown }): SavedItem {
-    return row.data as SavedItem;
+    const item = row.data as SavedItem;
+    if (!FILLER.has(item.summary)) return item;
+    return { ...item, summary: "", tags: item.tags.filter((tag) => tag !== "Uncategorized") };
   }
 
   async getItemsByUser(userId: string): Promise<SavedItem[]> {

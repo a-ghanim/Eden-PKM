@@ -3,17 +3,12 @@
  * Claude's cobalt in Plex Sans, hairlines, square corners. Only the layout is new.
  */
 .front {
-  /* What was saved lies on the page a shade off it. */
-  --sheet: #262626;
   --line: var(--ink1);
   --wide: 1720px;
   --edge: clamp(48px, 4vw, 88px);
   min-height: 100vh;
   overflow-x: clip;
   font: 400 17px/1.55 var(--sans);
-}
-html.light .front {
-  --sheet: #fffefb;
 }
 .front h1,
 .front h2 {
@@ -255,8 +250,8 @@ html.light .front {
 .thing.is-video {
   width: 17em;
   /* A player is dark in either theme. */
-  --ink1: #16151a;
-  --paper: #f7f6f2;
+  --ink1: var(--player);
+  --paper: var(--player-ink);
   aspect-ratio: 16 / 9;
   border-color: var(--line);
   background: var(--ink1);
@@ -666,14 +661,6 @@ html:has(.reader-page) .front-answer.ask-answer {
 
 /* ---------- night: the reader's dark paper, held to this band ---------- */
 .night {
-  --paper: #191919;
-  --ink1: #efefef;
-  --grey: #a6a6a6;
-  --ink2: #a3b2ff;
-  --rule: color-mix(in srgb, var(--ink1) 15%, transparent);
-  --rule-strong: color-mix(in srgb, var(--ink1) 35%, transparent);
-  --tint8: color-mix(in srgb, var(--ink2) 8%, var(--paper));
-  --tint14: color-mix(in srgb, var(--ink2) 14%, var(--paper));
   background: var(--paper);
   color: var(--ink1);
   padding: 112px var(--edge);
@@ -879,6 +866,7 @@ html.dark .night {
 }
 .google:hover svg {
   padding: 2px;
+  /* look: colour Google asks for white behind its mark */
   background: #fff;
 }
 .auth-or {
@@ -942,7 +930,7 @@ html.dark .night {
 .auth-error {
   margin-top: 16px !important;
   font-size: 15px;
-  color: hsl(var(--destructive-text));
+  color: var(--red);
 }
 .auth form .front-button {
   margin-top: 24px;

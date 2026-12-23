@@ -1,23 +1,26 @@
 import { useEffect, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
-import { Search, X, SlidersHorizontal, Calendar, Tag } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Pick } from "@/components/Page";
 import { useEden } from "@/lib/store";
-import { SavedItemCard } from "./SavedItemCard";
+import { SavedGrid } from "./SavedItemCard";
 import { KINDS, kindOf } from "@/lib/kinds";
 import type { ItemSummary } from "@shared/schema";
 
+const TOPICS = 14;
+type When = "all" | "today" | "week" | "month";
+const DATES: { value: When; label: string }[] = [
+  { value: "all", label: "Any time" },
+  { value: "today", label: "Today" },
+  { value: "week", label: "This week" },
+  { value: "month", label: "This month" },
+];
+
 export function SearchInterface() {
   const { items, searchQuery, setSearchQuery, selectedKind, setSelectedKind, selectedTags, setSelectedTags } = useEden();
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
+  /** On a phone the rest of the filters wait behind a word, so what was found is in view. */
+  const [more, setMore] = useState(selectedTags.length > 0);
+  const [allTopics, setAllTopics] = useState(false);
+  const [dateFilter, setDateFilter] = useState<When>("all");
 
   // The list carries no article text, so a word that is only in the text is looked up by the server.
   const [term, setTerm] = useState("");
@@ -25,7 +28,7 @@ export function SearchInterface() {
     const handle = window.setTimeout(() => setTerm(searchQuery.trim()), 250);
     return () => window.clearTimeout(handle);
   }, [searchQuery]);
-  const { data: textMatches } = useQuery<ItemSummary[]>({
+  const { data: textMatches, isFetching: looking, isError: lookFailed, refetch: lookAgain } = useQuery<ItemSummary[]>({
     queryKey: ["/api/search", term],
     queryFn: async () => {
       const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { credentials: "include" });
@@ -37,6 +40,7 @@ export function SearchInterface() {
   });
   // Matches for an older spelling of the query are not shown against the new one.
   const settled = term === searchQuery.trim();
+  const waiting = searchQuery.trim() !== "" && (!settled || looking);
   const textIds = useMemo(
     () => new Set(settled ? (textMatches ?? []).map((match) => match.id) : []),
     [textMatches, settled],
@@ -96,185 +100,85 @@ export function SearchInterface() {
     return filtered;
   }, [items, searchQuery, textIds, selectedKind, selectedTags, dateFilter]);
 
-  const handleTagToggle = (tag: string) => {
-    if (selectedTags.includes(tag)) {
-      setSelectedTags(selectedTags.filter((t) => t !== tag));
-    } else {
-      setSelectedTags([...selectedTags, tag]);
-    }
-  };
-
-  const clearFilters = () => {
+  const toggleTag = (tag: string) => setSelectedTags(selectedTags.includes(tag) ? selectedTags.filter((t) => t !== tag) : [...selectedTags, tag]);
+  const clear = () => {
     setSearchQuery("");
     setSelectedKind(null);
     setSelectedTags([]);
     setDateFilter("all");
   };
-
-  const hasActiveFilters = searchQuery || selectedKind || selectedTags.length > 0 || dateFilter !== "all";
-  const activeFilterCount = [selectedKind, ...selectedTags, dateFilter !== "all" ? dateFilter : null].filter(Boolean).length;
+  const narrowed = searchQuery !== "" || selectedKind !== null || selectedTags.length > 0 || dateFilter !== "all";
+  // The ones in use stay in view, wherever they stand in the list.
+  const topics = allTopics ? allTags : allTags.filter((tag, i) => i < TOPICS || selectedTags.includes(tag));
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search your knowledge..."
-            aria-label="Search your library"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-12 pr-12 h-12 text-base rounded-xl bg-muted/50 focus:bg-muted/70"
-            data-testid="input-search"
-          />
-          {searchQuery && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute right-2 top-1/2 -translate-y-1/2"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-            >
-              <X className="w-4 h-4" />
-            </Button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <Popover open={isFilterOpen} onOpenChange={setIsFilterOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 rounded-xl">
-                <SlidersHorizontal className="w-4 h-4" />
-                Filters
-                {activeFilterCount > 0 && (
-                  <span className="ml-1 w-5 h-5 rounded-full bg-accent text-accent-foreground text-xs flex items-center justify-center">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80" align="start">
-              <div className="space-y-4">
-                <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
-                    <Calendar className="w-3 h-3" />
-                    Date
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {(["all", "today", "week", "month"] as const).map((filter) => (
-                      <Button
-                        key={filter}
-                        aria-pressed={dateFilter === filter}
-                        variant={dateFilter === filter ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setDateFilter(filter)}
-                        className="rounded-lg"
-                      >
-                        {filter === "all" ? "All" : filter === "today" ? "Today" : filter === "week" ? "Week" : "Month"}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Kind</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {KINDS.map(({ kind, label }) => (
-                      <Button
-                        key={kind}
-                        aria-pressed={selectedKind === kind}
-                        variant={selectedKind === kind ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSelectedKind(selectedKind === kind ? null : kind)}
-                        className="rounded-lg"
-                      >
-                        {label}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
-                    <Tag className="w-3 h-3" />
-                    Tags
-                  </h3>
-                  <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto scrollbar-thin">
-                    {allTags.map((tag) => (
-                      <Button
-                        key={tag}
-                        aria-pressed={selectedTags.includes(tag)}
-                        variant={selectedTags.includes(tag) ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => handleTagToggle(tag)}
-                        className="text-xs rounded-lg"
-                      >
-                        {tag}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-
-                {hasActiveFilters && (
-                  <Button variant="ghost" size="sm" className="w-full" onClick={clearFilters}>
-                    Clear all
-                  </Button>
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
-
-          {selectedKind && (
-            <span className="tag-pill-muted flex items-center gap-1">
-              {KINDS.find((k) => k.kind === selectedKind)?.label}
-              <button type="button" className="grid h-6 w-6 -my-1 -mr-1.5 place-items-center rounded-full" onClick={() => setSelectedKind(null)} aria-label="Remove this filter">
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-
-          {selectedTags.map((tag) => (
-            <span key={tag} className="tag-pill-muted flex items-center gap-1">
-              {tag}
-              <button type="button" className="grid h-6 w-6 -my-1 -mr-1.5 place-items-center rounded-full" onClick={() => handleTagToggle(tag)} aria-label={`Remove the filter ${tag}`}>
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          ))}
-        </div>
+    <div>
+      <div className="flex items-end gap-4 border-b border-field pb-0.5 transition-colors focus-within:border-b-[3px] focus-within:border-foreground focus-within:pb-0">
+        <input
+          type="search"
+          placeholder="A word or a name"
+          aria-label="Search your library"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent py-2 font-serif text-[clamp(24px,3vw,40px)] leading-tight tracking-[-0.015em] placeholder:text-quiet focus:outline-none"
+          autoFocus
+          data-testid="input-search"
+        />
+        {narrowed && (
+          <button type="button" className="link mb-2 min-h-11 shrink-0" onClick={clear}>
+            Clear
+          </button>
+        )}
       </div>
 
-      <h2 className="text-sm text-muted-foreground" aria-live="polite">
-        {filteredItems.length} {filteredItems.length === 1 ? "result" : "results"}
-      </h2>
+      <dl className="mt-3 grid gap-x-8 md:mt-6 md:grid-cols-[auto_1fr]">
+        <dt className="hidden pt-2.5 text-[15px] text-quiet md:block">What</dt>
+        <dd>
+          <Pick
+            label="What"
+            options={[{ value: null, label: "All" }, ...KINDS.map(({ kind, label }) => ({ value: kind, label }))]}
+            picked={(kind) => selectedKind === kind}
+            onPick={setSelectedKind}
+          />
+        </dd>
+        {!more && (
+          <div className="md:hidden">
+            <button type="button" className="link min-h-11 text-[16px]" onClick={() => setMore(true)}>
+              More filters
+            </button>
+          </div>
+        )}
+        <dt className={`pt-2.5 text-[15px] text-quiet ${more ? "" : "max-md:hidden"}`}>Saved</dt>
+        <dd className={more ? "" : "max-md:hidden"}>
+          <Pick label="Saved" options={DATES} picked={(date) => dateFilter === date} onPick={setDateFilter} />
+        </dd>
+        {allTags.length > 0 && (
+          <>
+            <dt className={`pt-2.5 text-[15px] text-quiet ${more ? "" : "max-md:hidden"}`}>About</dt>
+            <dd className={more ? "" : "max-md:hidden"}>
+              <Pick label="About" options={topics.map((tag) => ({ value: tag, label: tag }))} picked={(tag) => selectedTags.includes(tag)} onPick={toggleTag} claude />
+              {topics.length < allTags.length && (
+                <button type="button" className="link min-h-11 text-[15px]" onClick={() => setAllTopics(true)}>
+                  All {allTags.length} topics
+                </button>
+              )}
+            </dd>
+          </>
+        )}
+      </dl>
 
-      {filteredItems.length === 0 ? (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col items-center justify-center py-20 text-center"
-        >
-          <div className="w-20 h-20 sphere-glass opacity-50 mb-6" />
-          <h3 className="font-serif text-xl mb-2">No results</h3>
-          <p className="text-muted-foreground text-sm max-w-sm">
-            Try adjusting your search or filters
-          </p>
-        </motion.div>
-      ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-4">
-          {filteredItems.map((item, index) => (
-            <motion.div
-              key={item.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.03 }}
-            >
-              <SavedItemCard item={item} />
-            </motion.div>
-          ))}
-        </div>
+      <h2 className="mb-5 mt-5 text-[17px] text-quiet" aria-live="polite">
+        {filteredItems.length === 0 ? (waiting ? "Looking…" : items.length ? "Nothing you saved matches that." : "Nothing saved yet.") : filteredItems.length === 1 ? "1 save" : `${filteredItems.length} saves`}
+      </h2>
+      {settled && term !== "" && lookFailed && !looking && (
+        <p role="alert" className="mb-5 text-[16px]">
+          Orchard couldn’t look inside your saves, only at their names.{" "}
+          <button type="button" className="link min-h-11" onClick={() => lookAgain()}>
+            Try again
+          </button>
+        </p>
       )}
+      <SavedGrid items={filteredItems} />
     </div>
   );
 }

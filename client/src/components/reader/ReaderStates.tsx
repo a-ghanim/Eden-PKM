@@ -90,7 +90,7 @@ function ReaderEmpty({ title, hint, children, testId }: EmptyProps) {
   return (
     <div className="flex flex-col items-center justify-center text-center px-6 py-24" data-testid={testId}>
       <h1 className="font-sans text-xl font-semibold mb-3">{title}</h1>
-      {hint && <p className="text-muted-foreground mb-6">{hint}</p>}
+      {hint && <p className="text-quiet mb-6">{hint}</p>}
       {!hint && <div className="mb-3" />}
       <div className="flex items-center gap-2">{children}</div>
     </div>
@@ -143,21 +143,21 @@ export function ExtractionFailed({ item, onOpenOriginal }: { item: SavedItem; on
   const held = item.summary?.trim() || item.excerpt?.trim() || "";
   return (
     <div className="py-8" data-testid="state-reader-failed">
-      <p className="font-reader text-2xl leading-snug mb-2">{STRINGS.failed}</p>
-      <p className="text-muted-foreground mb-6">{STRINGS.failedHint}</p>
+      <p className="font-serif text-2xl leading-snug mb-2">{STRINGS.failed}</p>
+      <p className="text-quiet mb-6">{STRINGS.failedHint}</p>
       <Button variant="outline" onClick={onOpenOriginal} data-testid="button-failed-open-original">
         {STRINGS.openOriginal}
       </Button>
 
-      <div className="mt-10 pt-6 border-t border-border/30" data-testid="container-failed-held">
-        <p className="text-sm text-muted-foreground mb-3">{STRINGS.failedHeld}</p>
+      <div className="mt-10 pt-6 border-t border-rule" data-testid="container-failed-held">
+        <p className="text-sm text-quiet mb-3">{STRINGS.failedHeld}</p>
         {item.url && (
           <a
             href={item.url}
             target="_blank"
             rel="noopener noreferrer"
             dir="ltr"
-            className="block mb-4 text-sm text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground truncate"
+            className="block mb-4 text-sm text-foreground underline underline-offset-4 decoration-rule hover:decoration-foreground truncate"
             data-testid="link-failed-url"
           >
             {displayUrl(item.url)}
@@ -167,7 +167,7 @@ export function ExtractionFailed({ item, onOpenOriginal }: { item: SavedItem; on
           <p
             dir="auto"
             lang={partLang(held)}
-            className="font-reader text-lg leading-snug text-foreground mb-4 [overflow-wrap:anywhere]"
+            className="font-serif text-lg leading-snug text-foreground mb-4 [overflow-wrap:anywhere]"
             data-testid="text-failed-summary"
           >
             {held}
@@ -176,7 +176,7 @@ export function ExtractionFailed({ item, onOpenOriginal }: { item: SavedItem; on
         {item.tags.length > 0 && (
           <div className="flex flex-wrap gap-2" data-testid="list-failed-tags">
             {item.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" dir="auto" lang={partLang(tag)}>
+              <Badge key={tag} claude dir="auto" lang={partLang(tag)}>
                 #{tag}
               </Badge>
             ))}
@@ -192,11 +192,11 @@ export function NoText({ item, onOpenOriginal }: { item: SavedItem; onOpenOrigin
   const from = item.siteName || item.domain;
   const upload = item.url.startsWith("file:");
   if (item.kind === "image") {
-    return <p className="py-6 text-muted-foreground">{item.summary || "No words were copied out of this picture."}</p>;
+    return <p className={`py-6 ${item.summary ? "text-claude" : "text-quiet"}`}>{item.summary || "No words were copied out of this picture."}</p>;
   }
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-3 py-6">
-      {item.kind === "post" && <p className="basis-full text-muted-foreground">{from} doesn’t show this post to other sites, so Orchard kept only the link.</p>}
+      {item.kind === "post" && <p className="basis-full text-quiet">{from} doesn’t show this post to other sites, so Orchard kept only the link.</p>}
       {!upload && (
         <Button variant="outline" onClick={onOpenOriginal}>
           {item.kind === "video" ? `Watch on ${from}` : `Open on ${from}`}
@@ -209,7 +209,7 @@ export function NoText({ item, onOpenOriginal }: { item: SavedItem; onOpenOrigin
 /** Under 250 words of body: the text is shown, with a plain note after it. */
 export function PartialNotice({ onOpenOriginal }: { onOpenOriginal: () => void }) {
   return (
-    <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground" data-testid="text-reader-partial">
+    <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-quiet" data-testid="text-reader-partial">
       <span>{STRINGS.partial}</span>
       <Button variant="ghost" size="sm" onClick={onOpenOriginal} data-testid="button-partial-open-original">
         {STRINGS.openOriginal}
@@ -233,7 +233,7 @@ interface ReaderEndProps {
 }
 
 const linkClass =
-  "px-1.5 -mx-1.5 min-h-8 text-sm text-muted-foreground underline underline-offset-4 decoration-border hover:decoration-foreground";
+  "px-1.5 -mx-1.5 min-h-8 text-sm text-quiet underline underline-offset-4 decoration-rule hover:decoration-foreground";
 
 /** At the end of the text: what the reading produced, then on to the next unread save. */
 export function ReaderEnd({
@@ -242,11 +242,11 @@ export function ReaderEnd({
   return (
     <div
       dir={rtl ? "rtl" : "ltr"}
-      className="mt-12 pt-6 border-t border-border/30 font-sans"
+      className="mt-12 pt-6 border-t border-rule font-sans"
       data-testid="container-reader-end"
     >
       {(keptCount > 0 || connectedCount > 0) && (
-        <p lang="en" className="mb-4 text-sm text-muted-foreground" data-testid="text-reader-end-summary">
+        <p lang="en" className="mb-4 text-sm text-quiet" data-testid="text-reader-end-summary">
           <bdi dir="ltr">
           {keptCount > 0 && (
             <Button variant="ghost" size="sm" className={linkClass} onClick={() => onOpenTab("kept")} data-testid="button-end-kept">
@@ -274,14 +274,14 @@ export function ReaderEnd({
         <button
           type="button"
           onClick={() => onNext(next.id)}
-          className="w-full text-start flex items-center gap-4 rounded-xl border border-border/50 p-4 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+          className="w-full text-start flex items-center gap-4 border border-rule p-4 hover:bg-shade/30 transition-colors"
           data-testid="button-next-item"
         >
           {next.favicon ? (
             <img
               src={next.favicon}
               alt=""
-              className="w-5 h-5 rounded shrink-0 object-contain"
+              className="w-5 h-5 shrink-0 object-contain"
               onError={(e) => {
                 e.currentTarget.style.visibility = "hidden";
               }}
@@ -290,17 +290,17 @@ export function ReaderEnd({
             <span className="w-5 h-5 shrink-0" aria-hidden="true" />
           )}
           <span className="min-w-0 flex-1">
-            <span lang="en" className="block text-xs text-muted-foreground mb-1">
+            <span lang="en" className="block text-xs text-quiet mb-1">
               {STRINGS.next}
             </span>
             <span
               dir="auto"
               lang={partLang(next.title)}
-              className={`block font-reader text-xl leading-snug line-clamp-2 [overflow-wrap:anywhere] ${rtl ? "text-right" : "text-left"}`}
+              className={`block font-serif text-xl leading-snug line-clamp-2 [overflow-wrap:anywhere] ${rtl ? "text-right" : "text-left"}`}
             >
               {next.title}
             </span>
-            <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="mt-1 flex items-center gap-1 text-xs text-quiet">
               <bdi lang={partLang(sourceName(next))} className="truncate">
                 {sourceName(next)}
               </bdi>
@@ -310,7 +310,7 @@ export function ReaderEnd({
               </bdi>
             </span>
           </span>
-          <ArrowRight className="w-4 h-4 shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden="true" />
+          <ArrowRight className="w-4 h-4 shrink-0 text-quiet rtl:-scale-x-100" aria-hidden="true" />
         </button>
       )}
 
@@ -321,20 +321,20 @@ export function ReaderEnd({
             size="sm"
             onClick={onToggleRead}
             aria-pressed={isRead}
-            className="text-muted-foreground"
+            className="text-quiet"
             data-testid="button-mark-read"
           >
             {isRead && <Check className="w-4 h-4 me-2" />}
             {isRead ? STRINGS.read : STRINGS.markRead}
           </Button>
           {!next && isRead && (
-            <Button variant="ghost" size="sm" onClick={onBack} className="text-muted-foreground" data-testid="button-end-back">
+            <Button variant="ghost" size="sm" onClick={onBack} className="text-quiet" data-testid="button-end-back">
               {STRINGS.back}
             </Button>
           )}
         </div>
         {unreadLeft > 0 && (
-          <span lang="en" dir="ltr" className="text-sm text-muted-foreground" data-testid="text-unread-left">
+          <span lang="en" dir="ltr" className="text-sm text-quiet" data-testid="text-unread-left">
             {unreadLeft} unread left
           </span>
         )}

@@ -7,7 +7,7 @@ import type { ItemSummary } from "@shared/schema";
  * the reader, because the reader is gone by then. Three ways out: Undo (cancel), the toast closing without
  * Undo (commit), and the page being hidden (commit with keepalive, so the request survives the tab closing).
  */
-const pending = new Set<string>();
+const pending = new Map<string, () => void>();
 /** Sent, not yet answered: still kept out of the list, so a refetch in between cannot show it again. */
 const sending = new Set<string>();
 
@@ -33,8 +33,9 @@ export function deletesVersion(): number {
   return version;
 }
 
-export function holdDelete(id: string) {
-  pending.add(id);
+/** `closeUndo` takes its Undo away, for when it is sent sooner than that. */
+export function holdDelete(id: string, closeUndo: () => void) {
+  pending.set(id, closeUndo);
   changed();
 }
 
@@ -72,9 +73,19 @@ export async function commitDelete(id: string) {
   queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
 }
 
+/** Sends every delete that is still waiting. Before anybody signs in or out, or it would go out in the wrong name. */
+export async function commitDeletes() {
+  await Promise.all(
+    Array.from(pending, ([id, closeUndo]) => {
+      closeUndo();
+      return commitDelete(id);
+    }),
+  );
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => {
-    pending.forEach((id) => {
+    pending.forEach((_, id) => {
       fetch(`/api/items/${id}`, { method: "DELETE", credentials: "include", keepalive: true }).catch(() => undefined);
     });
     pending.clear();

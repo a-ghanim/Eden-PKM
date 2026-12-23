@@ -24,6 +24,9 @@ function extractBookmarkUrls(htmlContent: string): { url: string; title: string 
   return bookmarks;
 }
 
+/** Something Orchard can't read, with the reason in words for the reader. */
+export class Unreadable extends Error {}
+
 export type ExtractedFile = { title: string; content: string; bookmarks?: { url: string; title: string }[] };
 
 /** Whatever the file holds, the text that comes out is safe to store (no NUL characters). */
@@ -43,9 +46,9 @@ async function readFileContent(buffer: Buffer, filename: string, mimetype: strin
       textContent = text.trim();
     } catch (error) {
       console.error(`[PDF] Error parsing ${filename}:`, error);
-      throw new Error("Orchard couldn’t open this PDF. It may be damaged or locked.");
+      throw new Unreadable("Orchard couldn’t open this PDF. It may be damaged or locked.");
     }
-    if (textContent.length === 0) throw new Error("There is no text in this PDF. It may be a scan.");
+    if (textContent.length === 0) throw new Unreadable("There is no text in this PDF. It may be a scan.");
     return { title, content: textContent.slice(0, 50000) };
   }
   
@@ -93,9 +96,9 @@ async function readFileContent(buffer: Buffer, filename: string, mimetype: strin
   
   if (mimetype.includes("msword") || mimetype.includes("wordprocessingml") || ext === "doc" || ext === "docx") {
     // Saving a placeholder in place of the text would look like a save that worked.
-    throw new Error("Orchard can’t read Word files yet. Save it as a PDF and upload that.");
+    throw new Unreadable("Orchard can’t read Word files yet. Save it as a PDF and upload that.");
   }
   
-  if (mimetype.startsWith("image/")) throw new Error("Orchard can’t open this picture. Try PNG, JPEG, GIF or WebP.");
-  throw new Error("Orchard can’t read this kind of file.");
+  if (mimetype.startsWith("image/")) throw new Unreadable("Orchard can’t open this picture. Try PNG, JPEG, GIF or WebP.");
+  throw new Unreadable("Orchard can’t read this kind of file.");
 }

@@ -75,7 +75,7 @@ export function SelectionToolbar({ rect, onKeep, onNote, onAsk, onCopy, onClose 
         sideOffset={8}
         role="toolbar"
         aria-label={STRINGS.selectionLabel}
-        className="w-auto p-1 rounded-xl flex items-center gap-1 duration-100"
+        className="w-auto p-1 flex items-center gap-1 duration-100"
         onCloseAutoFocus={(e) => e.preventDefault()}
         onEscapeKeyDown={() => {
           escaped.current = true;
@@ -129,16 +129,16 @@ export function SelectionBar({ visible, abovePlayer, onKeep, onNote, onAsk }: Se
       }`}
       data-testid="bar-selection"
     >
-      <div className="selection-bar pointer-events-auto flex items-center gap-1 rounded-md bg-popover border border-popover-border p-1">
-        <Button variant="ghost" className="min-h-11 rounded-md px-4" onPointerDown={hold} onClick={onKeep} data-testid="button-bar-keep">
+      <div className="selection-bar pointer-events-auto flex items-center gap-1 bg-background border border-rule p-1">
+        <Button variant="ghost" className="min-h-11 px-4" onPointerDown={hold} onClick={onKeep} data-testid="button-bar-keep">
           <Highlighter className="w-4 h-4 me-2" />
           {STRINGS.keep}
         </Button>
-        <Button variant="ghost" className="min-h-11 rounded-md px-4" onPointerDown={hold} onClick={onNote} data-testid="button-bar-note">
+        <Button variant="ghost" className="min-h-11 px-4" onPointerDown={hold} onClick={onNote} data-testid="button-bar-note">
           <PenLine className="w-4 h-4 me-2" />
           {STRINGS.note}
         </Button>
-        <Button variant="ghost" className="min-h-11 rounded-md px-4" onPointerDown={hold} onClick={onAsk} data-testid="button-bar-ask">
+        <Button variant="ghost" className="min-h-11 px-4" onPointerDown={hold} onClick={onAsk} data-testid="button-bar-ask">
           <MessageSquareText className="w-4 h-4 me-2" />
           {STRINGS.ask}
         </Button>
@@ -233,7 +233,7 @@ export function PassagePopover({ target, highlight, onModeChange, onSaveNote, on
         align="center"
         sideOffset={8}
         aria-label={STRINGS.passageLabel}
-        className="w-auto min-w-[18rem] max-w-[calc(100vw-2rem)] p-2 rounded-xl duration-100"
+        className="w-auto min-w-[18rem] max-w-[calc(100vw-2rem)] p-2 duration-100"
         onOpenAutoFocus={(e) => {
           if (target?.mode === "note") {
             e.preventDefault();
@@ -268,7 +268,7 @@ export function PassagePopover({ target, highlight, onModeChange, onSaveNote, on
               data-testid="input-passage-note"
             />
             <div className="flex items-center justify-between gap-3 px-1">
-              <span id="passage-note-hint" className="text-xs text-muted-foreground">
+              <span id="passage-note-hint" className="text-xs text-quiet">
                 {STRINGS.noteHint}
               </span>
               <Button size="sm" onClick={save} data-testid="button-passage-note-save">
@@ -283,7 +283,7 @@ export function PassagePopover({ target, highlight, onModeChange, onSaveNote, on
                 <p
                   dir="auto"
                   lang={partLang(highlight.note)}
-                  className="px-2 pt-1 pb-2 text-sm text-muted-foreground max-w-[22rem]"
+                  className="px-2 pt-1 pb-2 text-sm text-quiet max-w-[22rem]"
                   data-testid="text-passage-note"
                 >
                   {highlight.note}

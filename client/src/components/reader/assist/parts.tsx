@@ -1,3 +1,4 @@
+import { AuthorInk } from "@/components/AuthorInk";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { AssistGloss, AssistNote } from "@shared/assist";
@@ -10,7 +11,6 @@ import { noteKey, plainKey } from "./annotate";
 /** Every string Claude's layer shows (target section 9). */
 export const S = {
   legendClaude: "Blue is Claude.",
-  legendAuthor: "Black is the author.",
   gotIt: "Got it",
   whereYouWere: "Where you were",
   dismiss: "Dismiss",
@@ -645,7 +645,7 @@ export function Legend() {
   return (
     <div className="legend" role="note" data-testid="assist-legend">
       <span className="l-claude">{S.legendClaude}</span>
-      <span className="l-author">{S.legendAuthor}</span>
+      <span className="l-author"><AuthorInk /> is the author.</span>
       <button type="button" className="l-got" onClick={() => a.setSettings({ legendSeen: true })}>
         {S.gotIt}
       </button>

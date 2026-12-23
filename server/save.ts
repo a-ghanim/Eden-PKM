@@ -7,13 +7,18 @@ import { readPage, type Found } from "./page";
 import { keepPicture, MAX_PICTURE_BYTES, pictureType, readPicture, type Reading } from "./pictures";
 import { storage } from "./storage";
 
+/** When Claude could not be asked. Nothing is said in its place. */
+const NOTHING_WRITTEN = { summary: "", tags: [], concepts: [] };
+
 async function analyzeContentWithAI(userId: string, content: string, title: string): Promise<{
   summary: string;
   tags: string[];
   concepts: string[];
 }> {
+  // Only the link was kept: there is nothing to say anything about.
+  if (!content.trim()) return NOTHING_WRITTEN;
   if (!spendAi("analyze", userId)) {
-    return { summary: "Saved. Summaries are paused for now.", tags: ["Uncategorized"], concepts: [] };
+    return NOTHING_WRITTEN;
   }
   try {
     const message = await ai().beta.messages.create({
@@ -38,18 +43,10 @@ JSON only: {"summary":"2 sentences max","tags":["3-5 topic tags"],"concepts":["3
       return JSON.parse(jsonMatch[0]);
     }
     
-    return {
-      summary: "Content saved for later reading.",
-      tags: ["Uncategorized"],
-      concepts: [],
-    };
+    return NOTHING_WRITTEN;
   } catch (error) {
     console.error("AI analysis failed:", error);
-    return {
-      summary: "Content captured successfully. AI analysis unavailable.",
-      tags: ["Uncategorized"],
-      concepts: [],
-    };
+    return NOTHING_WRITTEN;
   }
 }
 
@@ -106,9 +103,12 @@ export async function saveLink(userId: string, link: unknown, title?: string): P
   return storage.createItem(userId, { url }, { ...found, title: title || found.title, ...about, expiresAt: null });
 }
 
-/** A post says itself, and a video's title is no ground for a summary, so Claude is only asked about pages with a text. */
+/** A post says itself, and a video's title is no ground for a summary: of those Claude only says what they are about, so they are sorted too. */
 async function aboutLink(userId: string, found: Found, title?: string): Promise<{ summary: string; tags: string[]; concepts: string[] }> {
-  if (found.kind === "video" || found.kind === "post") return { summary: found.content.slice(0, 400), tags: [], concepts: [] };
+  if (found.kind === "video" || found.kind === "post") {
+    const { tags, concepts } = await analyzeContentWithAI(userId, found.content || (found.kind === "video" ? found.title : ""), found.title);
+    return { summary: found.content.slice(0, 400), tags, concepts };
+  }
   return analyzeContentWithAI(userId, found.content, title || found.title);
 }
 
