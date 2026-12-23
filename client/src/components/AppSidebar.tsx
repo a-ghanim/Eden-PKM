@@ -46,7 +46,9 @@ export function AppSidebar() {
   const { items, setIsChatOpen } = useEden();
   const { user, logout } = useAuth();
   const { isMobile, setOpenMobile } = useSidebar();
-  useEffect(() => setOpenMobile(false), [location, setOpenMobile]);
+  useEffect(() => {
+    setOpenMobile(false);
+  }, [location, setOpenMobile]);
 
   return (
     <Sidebar className="border-rule">

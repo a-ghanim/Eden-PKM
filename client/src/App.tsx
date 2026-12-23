@@ -9,6 +9,7 @@ import { EdenProvider } from "@/components/EdenProvider";
 import { useAuth } from "@/hooks/use-auth";
 import LandingPage from "@/pages/landing";
 import AuthPage, { type AuthMode } from "@/pages/auth";
+import { Broken } from "@/components/Broken";
 import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType } from "react";
 
 /** A part that loads when it is needed. If a new version went up while the page was open, its old file is gone: load the page again, once. */
@@ -152,7 +153,9 @@ function App() {
       <ThemeProvider>
         <EdenProvider>
           <TooltipProvider>
-            <MainRouter />
+            <Broken>
+              <MainRouter />
+            </Broken>
             <Toaster />
           </TooltipProvider>
         </EdenProvider>

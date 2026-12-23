@@ -18,7 +18,9 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
   // Nothing is asked for on the front page.
   const enabled = !!user;
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  useEffect(() => setChatMessages([]), [user?.id]);
+  useEffect(() => {
+    setChatMessages([]);
+  }, [user?.id]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedKind, setSelectedKind] = useState<Kind | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);

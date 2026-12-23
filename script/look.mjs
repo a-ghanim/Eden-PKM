@@ -1,6 +1,7 @@
 /**
  * Holds the interface to DESIGN.md. It runs inside `npm run check` and fails on any colour, corner, shadow, blur or
- * typeface that does not come from the tokens in client/src/index.css.
+ * typeface that does not come from the tokens in client/src/index.css. It also refuses an effect that gives something
+ * back by accident, because that blanks the page.
  *
  * A line that has to break a rule says so above itself: `look: <rule> <why>`.
  */
@@ -20,6 +21,7 @@ const RULES = [
   { name: "glass", why: "nothing is seen through frosted glass", test: /backdrop-(?:blur|filter)|\bglass\b(?=[^"]*")/ },
   { name: "shadow", why: "things are set apart by a line, not a shadow", test: /(?:^|[\s"'`:])(?:drop-)?shadow(?:-[\w[]+)?(?=[\s"'`])(?!.*[a-z] shadow [a-z])|box-shadow:(?!\s*(?:none|inset|0 0 0 ))|drop-shadow\(/ },
   { name: "corner", why: "corners are square; only a face, a dot and a play button are round", test: /(?:^|[\s"'`:])rounded(?!-full|-none)(?:-[\w[\]]+)?(?=[\s"'`])|border-radius:(?!\s*(?:0|50%|9999px|inherit))/ },
+  { name: "effect", why: "an effect gives back its cleanup or nothing; put the body in braces (scrollIntoView gives back a promise, and React then breaks the page)", test: /\buse(?:Layout)?Effect\(\(\) => (?!\{|\(\) =>)/ },
   { name: "type", why: "the type is Newsreader and IBM Plex Sans, through --serif and --sans", test: /\bInter\b(?=["',])|Instrument Serif|font-family:(?!\s*(?:var\(|inherit))/ },
 ];
 
