@@ -21,7 +21,9 @@ export function ChatInterface() {
   const field = useRef<HTMLInputElement>(null);
   const { remember, onCloseAutoFocus } = useReturnFocus();
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [chatMessages, waiting, failed, isChatOpen]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [chatMessages, waiting, failed, isChatOpen]);
 
   const ask = async (question: string) => {
     const content = question.trim();

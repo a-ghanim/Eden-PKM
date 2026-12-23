@@ -27,7 +27,9 @@ export default function BookmarkletPage() {
     if (data?.token) setCode(bookmarkCode(window.location.origin, data.token));
   }, [data?.token]);
   // React refuses to write a javascript: address, and that is what a bookmark that does something is.
-  useEffect(() => bookmark.current?.setAttribute("href", code), [code]);
+  useEffect(() => {
+    bookmark.current?.setAttribute("href", code);
+  }, [code]);
 
   const copy = async () => {
     try {
