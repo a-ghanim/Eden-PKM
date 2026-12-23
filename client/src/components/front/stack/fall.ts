@@ -29,8 +29,13 @@ export function put(el: HTMLElement, x: number, y: number, turn: number) {
   el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${turn}rad)`;
 }
 
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
 const PX = 100;
-const STEP = 1 / 60;
+/** Small steps: at sixty a second the spines tremble where they touch. */
+const STEP = 1 / 240;
+/** The two ways a title reads: lying, and on end with its top to the right. */
+const READABLE = [0, -Math.PI / 2];
 const LOOSE = 1;
 const FIXED = 2;
 
@@ -40,9 +45,13 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
   world.allowSleep = true;
   (world.solver as CANNON.GSSolver).iterations = 14;
   world.defaultContactMaterial.friction = 0.5;
-  world.defaultContactMaterial.restitution = 0.12;
+  world.defaultContactMaterial.restitution = 0;
+  // Contacts push back softly, so a pile settles instead of buzzing.
+  world.defaultContactMaterial.contactEquationRelaxation = 6;
+  world.defaultContactMaterial.frictionEquationRelaxation = 6;
 
-  let loose: { place: Place; body: CANNON.Body; turn: number }[] = [];
+  let loose: { place: Place; body: CANNON.Body; was: [number, number, number] }[] = [];
+  const touching = new Set<CANNON.Body>();
   let fixed: CANNON.Body[] = [];
   let box: Bounds = { left: 0, right: 0, floor: 0 };
   let held: { i: number; x: number; y: number; dx: number; dy: number; from: [number, number]; at: number; moved: boolean; id: number } | null = null;
@@ -73,8 +82,8 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
         position: new CANNON.Vec3(place.x / PX, -place.y / PX + bounds.floor / PX + 1 + i * 1.1, 0),
         angularDamping: 0.3,
         linearDamping: 0.02,
-        sleepSpeedLimit: 0.2,
-        sleepTimeLimit: 0.3,
+        sleepSpeedLimit: 0.12,
+        sleepTimeLimit: 0.25,
         collisionFilterGroup: LOOSE,
         collisionFilterMask: LOOSE | FIXED,
       });
@@ -85,18 +94,22 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       const turn = place.upright ? -Math.PI / 2 : 0;
       body.quaternion.setFromEuler(0, 0, turn + (Math.random() - 0.5) * 0.16);
       world.addBody(body);
-      return { place, body, turn };
+      return { place, body, was: [body.position.x, body.position.y, angle(body)] };
     });
-    stir(6);
+    stir(4);
   }
 
   function advance() {
-    loose.forEach(({ body, turn }, i) => {
+    loose.forEach(({ body, was }, i) => {
+      was[0] = body.position.x;
+      was[1] = body.position.y;
+      was[2] = angle(body);
       if (body.sleepState === CANNON.Body.SLEEPING || i === held?.i) return;
-      // A spine may lean, but not so far that it cannot be read.
-      const off = Math.atan2(Math.sin(turn - angle(body)), Math.cos(turn - angle(body)));
-      const w = body.angularVelocity;
-      if (Math.abs(off) > 0.07) w.z += (off * 14 - w.z) * 0.22;
+      // In the air a spine turns the way it can be read, lying or on end. Once it touches something, only one that is nearly upside down is helped:
+      // holding the others straight would leave them hanging on nothing.
+      const off = READABLE.map((t) => wrap(t - was[2])).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
+      const over = Math.min(Math.abs(off) - (touching.has(body) ? 0.9 : 0.02), 0.6);
+      if (over > 0) body.torque.z += (Math.sign(off) * over * 300 - body.angularVelocity.z * 28) * body.inertia.z;
     });
     if (held) {
       const { body } = loose[held.i];
@@ -104,9 +117,24 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       body.velocity.set((held.x / PX - body.position.x) * 16, (-held.y / PX - body.position.y) * 16, 0);
     }
     world.step(STEP);
+    // What touches and is slow gets gripped, so the end of a landing dies out.
+    touching.clear();
+    for (const { bi, bj } of world.contacts) touching.add(bi).add(bj);
+    loose.forEach(({ body }, i) => {
+      if (i === held?.i || !touching.has(body)) return;
+      const speed = body.velocity.length() + Math.abs(body.angularVelocity.z);
+      const grip = 1 - 0.05 * Math.max(0, 1 - speed / 3);
+      body.velocity.scale(grip, body.velocity);
+      body.angularVelocity.z *= grip * 0.97;
+    });
   }
-  function draw() {
-    for (const { place, body } of loose) put(place.el, body.position.x * PX, -body.position.y * PX, -angle(body));
+  /** Between two steps, `part` of the way: a screen does not refresh in time with them. */
+  function draw(part: number) {
+    for (const { place, body, was } of loose) {
+      const a = angle(body);
+      const turned = wrap(a - was[2]);
+      put(place.el, (was[0] + (body.position.x - was[0]) * part) * PX, -(was[1] + (body.position.y - was[1]) * part) * PX, -(was[2] + turned * part));
+    }
   }
 
   let frame = 0;
@@ -122,10 +150,11 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       advance();
       lively = Math.max(0, lively - STEP);
     }
-    draw();
     // What only trembles is put to sleep, so nothing on the page moves for long by itself.
     if (!lively && !held) loose.forEach(({ body }) => body.velocity.length() < 0.6 && body.sleep());
-    if (held || loose.some(({ body }) => body.sleepState !== CANNON.Body.SLEEPING)) run();
+    const moving = held || loose.some(({ body }) => body.sleepState !== CANNON.Body.SLEEPING);
+    draw(moving ? owed / STEP : 1);
+    if (moving) run();
     else last = 0;
   }
   function run() {
@@ -171,7 +200,7 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       const { velocity } = loose[i].body;
       const fast = velocity.length();
       if (fast > 16) velocity.scale(16 / fast, velocity);
-      stir(4.5);
+      stir(4);
     } else if (e.type === "pointerup" && e.timeStamp - since < 600) onPress(i);
   }
   layer.addEventListener("pointerdown", down);
@@ -197,7 +226,7 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
         body.velocity.set((Math.random() - 0.5) * 5, 5 + Math.random() * 5, 0);
         body.angularVelocity.set(0, 0, (Math.random() - 0.5) * 6);
       }
-      stir(5);
+      stir(4);
     },
     nudge: (i) => {
       const { body } = loose[i];

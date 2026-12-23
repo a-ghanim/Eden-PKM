@@ -15,7 +15,7 @@ export function Spine({ volume, spineRef, ...rest }: { volume: Volume; spineRef?
   return (
     <div ref={spineRef} className={`spine is-${volume.size} on-${volume.cloth}`} {...rest}>
       <span className="spine-title">{volume.title}</span>
-      <span className="spine-by">{volume.by}</span>
+      {volume.by && <span className="spine-by">{volume.by}</span>}
     </div>
   );
 }

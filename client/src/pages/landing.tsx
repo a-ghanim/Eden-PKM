@@ -4,6 +4,7 @@ import "@/components/front/front.css";
 import { DemoAssist, usePutBack } from "@/components/front/DemoAssist";
 import { FrontBar } from "@/components/front/FrontBar";
 import { Stack } from "@/components/front/stack/Stack";
+import { Ways } from "@/components/front/ways/Ways";
 import { InkKey, Noted, Specimen, useInked } from "@/components/front/Specimen";
 import { ASKS, LAST_WORD, SHELF, PLATO_KEPT, PLATO_LATER } from "@/components/front/content";
 import { SAMPLE_ASSISTS, SAMPLE_PLAIN, SILENCE, STORY } from "@shared/sample";
@@ -328,26 +329,8 @@ export default function LandingPage({ onSignUp, onSignIn }: LandingPageProps) {
                 </li>
               ))}
             </ul>
-            <h3 className="shelf-label">Ways to save</h3>
-            <dl className="ways">
-              <div>
-                <dt>A link</dt>
-                <dd>Paste it. Orchard keeps the text and drops the rest of the page.</dd>
-              </div>
-              <div>
-                <dt>A button in your browser</dt>
-                <dd>Add it once. After that, one click on a computer saves most pages.</dd>
-              </div>
-              <div>
-                <dt>A file</dt>
-                <dd>PDF, HTML, Markdown or plain text. Orchard keeps the first 50,000 characters.</dd>
-              </div>
-              <div>
-                <dt>Your old bookmarks</dt>
-                <dd>The first 100 links from your browser’s export file.</dd>
-              </div>
-            </dl>
           </div>
+          <Ways />
         </section>
       </main>
       <footer className="front-foot">

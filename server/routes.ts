@@ -620,6 +620,15 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  app.delete("/api/items", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      await storage.deleteAllItems(req.user!.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete items" });
+    }
+  });
+
   app.delete("/api/items/:id", isAuthenticated, async (req: any, res: Response) => {
     try {
       const userId = req.user!.id;

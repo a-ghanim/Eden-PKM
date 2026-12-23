@@ -6,6 +6,7 @@ import { createApp } from "./app";
 import { openDatabase } from "./db";
 import { useClaudeBinding } from "./ai";
 import { deleteOldUsage } from "./limits";
+import { deleteOrphanedAnswers } from "./storage";
 import { deleteExpiredSessions } from "./auth/sessionStore";
 
 // The runtime can drop an idle object and build a new one in the same process. The port
@@ -48,6 +49,7 @@ export class Server extends DurableObject<Env> {
 
   async alarm() {
     deleteOldUsage();
+    deleteOrphanedAnswers();
     deleteExpiredSessions();
     await this.ctx.storage.setAlarm(Date.now() + DAY);
   }

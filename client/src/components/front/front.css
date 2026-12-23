@@ -538,7 +538,7 @@ html:has(.reader-page) .front-answer.ask-answer {
   color: var(--grey);
 }
 .shelf {
-  margin: 0 0 56px;
+  margin: 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--rule-strong);
@@ -562,24 +562,6 @@ html:has(.reader-page) .front-answer.ask-answer {
 }
 .shelf-at.is-open {
   color: var(--ink1);
-}
-.ways {
-  margin: 0;
-  border-top: 1px solid var(--rule-strong);
-}
-.ways > div {
-  display: grid;
-  grid-template-columns: 5fr 7fr;
-  gap: 24px;
-  padding-block: 11px;
-  border-bottom: 1px solid var(--rule-strong);
-}
-.ways dt {
-  font: 500 16px/1.55 var(--sans);
-}
-.ways dd {
-  margin: 0;
-  color: var(--grey);
 }
 .front-foot {
   display: flex;
@@ -931,10 +913,6 @@ html:has(.reader-page) .front-answer.ask-answer {
   }
   .saving {
     padding-block: 72px;
-  }
-  .ways > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
   }
   .saving .front-button {
     width: 100%;

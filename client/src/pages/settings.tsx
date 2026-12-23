@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/ThemeProvider";
 import { useEden } from "@/lib/store";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function SettingsPage() {
   const { theme, toggleTheme } = useTheme();
@@ -37,13 +38,15 @@ export default function SettingsPage() {
     }
   };
 
-  const handleClearAll = () => {
-    if (window.confirm("Are you sure you want to delete all saved items? This cannot be undone.")) {
+  const handleClearAll = async () => {
+    if (!window.confirm("Delete everything you saved? This cannot be undone.")) return;
+    try {
+      await apiRequest("DELETE", "/api/items");
+      queryClient.removeQueries({ queryKey: ["/api/items"] });
       setItems([]);
-      toast({
-        title: "All data cleared",
-        description: "Your Orchard knowledge base has been reset.",
-      });
+      toast({ title: "Everything you saved is deleted." });
+    } catch {
+      toast({ variant: "destructive", title: "Couldn't delete your saves.", description: "Try again in a moment." });
     }
   };
 
