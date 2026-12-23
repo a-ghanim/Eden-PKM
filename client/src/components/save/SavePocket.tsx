@@ -54,12 +54,13 @@ const EXAMPLES: Pick<ItemSummary, "id" | "kind" | "imageUrl" | "title" | "byline
  */
 export function SavePocket({ onOpen, small }: { onOpen?: () => void; small?: boolean }) {
   const { items, itemsLoaded, isCapturing, setIsCapturing } = useEden();
-  const [seen, setSeen] = useState<{ items: ItemSummary[]; loaded: boolean; fresh: string[] }>({ items, loaded: itemsLoaded, fresh: [] });
+  const [seen, setSeen] = useState<{ items: ItemSummary[]; loaded: boolean; fresh: string[]; known: Set<string> }>({ items, loaded: itemsLoaded, fresh: [], known: new Set() });
   // Compared while drawing, so the new one never stands in its place before it falls. It waits for the window to close, or nobody would see it.
   if (!isCapturing && (seen.items !== items || seen.loaded !== itemsLoaded)) {
-    const known = new Set(seen.items.map((item) => item.id));
+    // Everything that was ever in it, so a delete that is undone doesn't come back as a new save.
+    const known = new Set([...Array.from(seen.known), ...seen.items.map((item) => item.id)]);
     const came = items.filter((item) => !known.has(item.id)).map((item) => item.id);
-    setSeen({ items, loaded: itemsLoaded, fresh: seen.loaded ? (came.length ? came : seen.fresh) : [] });
+    setSeen({ items, loaded: itemsLoaded, fresh: seen.loaded ? (came.length ? came : seen.fresh) : [], known });
   }
 
   const three = seen.items.length ? seen.items.slice(0, 3) : EXAMPLES;

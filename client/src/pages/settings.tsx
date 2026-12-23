@@ -99,7 +99,10 @@ export default function SettingsPage() {
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={() => setAsking(false)} disabled={deleting === "now"}>
+            <Button variant="outline" onClick={() => {
+                setAsking(false);
+                setDeleting("no");
+              }} disabled={deleting === "now"}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleClearAll} disabled={deleting === "now"} data-testid="button-clear-all-confirm">

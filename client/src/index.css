@@ -224,6 +224,11 @@ html.light {
 }
 
 /* The name, drawn the same on the front page and in the library. */
+html.light .ink-night:not(.night *),
+html:not(.light) .ink-day,
+.night .ink-day {
+  display: none;
+}
 .wordmark {
   font: 500 24px/44px var(--serif);
   letter-spacing: -0.01em;

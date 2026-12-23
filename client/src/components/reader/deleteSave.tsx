@@ -9,8 +9,7 @@ const UNDO_MS = 10000;
  * the page is hidden), never before.
  */
 export function deleteSave(id: string, onUndo?: () => void) {
-  holdDelete(id);
-  toast({
+  const shown = toast({
     title: "Save deleted",
     duration: UNDO_MS,
     onOpenChange: (open) => {
@@ -23,4 +22,5 @@ export function deleteSave(id: string, onUndo?: () => void) {
       </ToastAction>
     ),
   });
+  holdDelete(id, shown.dismiss);
 }

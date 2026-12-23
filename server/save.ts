@@ -103,9 +103,12 @@ export async function saveLink(userId: string, link: unknown, title?: string): P
   return storage.createItem(userId, { url }, { ...found, title: title || found.title, ...about, expiresAt: null });
 }
 
-/** A post says itself, and a video's title is no ground for a summary, so Claude is only asked about pages with a text. */
+/** A post says itself, and a video's title is no ground for a summary: of those Claude only says what they are about, so they are sorted too. */
 async function aboutLink(userId: string, found: Found, title?: string): Promise<{ summary: string; tags: string[]; concepts: string[] }> {
-  if (found.kind === "video" || found.kind === "post") return { summary: found.content.slice(0, 400), tags: [], concepts: [] };
+  if (found.kind === "video" || found.kind === "post") {
+    const { tags, concepts } = await analyzeContentWithAI(userId, found.content || (found.kind === "video" ? found.title : ""), found.title);
+    return { summary: found.content.slice(0, 400), tags, concepts };
+  }
   return analyzeContentWithAI(userId, found.content, title || found.title);
 }
 

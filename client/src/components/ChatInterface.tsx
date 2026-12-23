@@ -13,7 +13,7 @@ const QUESTIONS = ["What should I read next?", "What do my last few saves have i
 
 /** Questions about the whole library. The reader's own words are ink, Claude's are blue. */
 export function ChatInterface() {
-  const { isChatOpen, setIsChatOpen, chatMessages, setChatMessages, items } = useEden();
+  const { isChatOpen, setIsChatOpen, chatMessages, setChatMessages, items, itemsLoaded, reloadItems } = useEden();
   const [input, setInput] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [failed, setFailed] = useState<{ question: string; notice: string } | null>(null);
@@ -26,6 +26,11 @@ export function ChatInterface() {
   const ask = async (question: string) => {
     const content = question.trim();
     if (!content || waiting) return;
+    // Without the library Claude would answer that nothing is saved.
+    if (!itemsLoaded) {
+      reloadItems();
+      return setFailed({ question: content, notice: "Your library is still loading." });
+    }
     const say = (role: ChatMessage["role"], words: string): ChatMessage => ({ id: crypto.randomUUID(), role, content: words, timestamp: Date.now() });
     const asked = [...chatMessages, say("user", content)];
     setChatMessages(asked);

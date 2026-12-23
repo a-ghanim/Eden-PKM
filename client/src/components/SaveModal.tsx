@@ -18,7 +18,7 @@ const MAX_LINKS = 50;
 const ACCEPT = "image/*,.pdf,.html,.htm,.md,.txt";
 const FILE = /\.(pdf|html?|md|txt)$/i;
 
-const linksIn = (text: string) => Array.from(new Set(text.match(/https?:\/\/[^\s<>"]+/g) ?? [])).slice(0, MAX_LINKS);
+const linksIn = (text: string) => Array.from(new Set(text.match(/https?:\/\/[^\s<>"]+/g) ?? []));
 const size = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
 interface Outcome {
@@ -27,8 +27,9 @@ interface Outcome {
 }
 type Event =
   | { type: "start"; total: number }
-  | { type: "item"; item: SavedItem; index?: number }
-  | { type: "error"; url?: string; index?: number; message: string }
+  | { type: "item"; item: SavedItem; index?: number; file?: number; url?: string }
+  | { type: "links"; file: number; urls: string[] }
+  | { type: "error"; url?: string; message: string }
   | { type: "complete" | "connections" };
 
 /** Sends something to save and hands back what the server says, one event at a time. */
@@ -63,6 +64,8 @@ export function SaveModal() {
   const [coming, setComing] = useState(false);
   const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
   const [problems, setProblems] = useState<Outcome[]>([]);
+  /** How many the last Save saved, when it left something behind. */
+  const [savedNow, setSavedNow] = useState(0);
   const stop = useRef<AbortController | null>(null);
 
   const add = (chosen: Iterable<File>) => {
@@ -154,12 +157,14 @@ export function SaveModal() {
     setText("");
     setFiles([]);
     setProblems([]);
+    setSavedNow(0);
     setSaving(null);
   };
 
   // A bare address, typed without its https://, is a link too.
   const typed = text.trim();
-  const links = linksIn(typed).length ? linksIn(typed) : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(typed) ? [`https://${typed}`] : [];
+  const given = linksIn(typed).length ? linksIn(typed) : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(typed) ? [`https://${typed}`] : [];
+  const links = given.slice(0, MAX_LINKS);
   const count = links.length + files.length;
 
   const save = async (e: FormEvent) => {
@@ -171,33 +176,29 @@ export function SaveModal() {
     const failed: Outcome[] = [];
     const totals = { links: links.length, files: files.length };
     // What is still to be saved: it stays in the window, so Save tries it again.
-    const left = { links: new Set(links), files: new Set(files) };
-    /** A picture made smaller may have a new name. */
-    const sentAs = new Map<File, string>();
+    const left = { links: new Set(given), files: new Set(files) };
+    /** The files as they were sent: the server speaks of them by their place. */
+    const sent: File[] = [];
     const show = () => stop.current === mine && setSaving({ done: saved.length + failed.length, total: totals.links + totals.files });
     const hear = (part: "links" | "files") => (event: Event) => {
       if (event.type === "start") totals[part] = event.total;
+      if (event.type === "links") {
+        // A bookmarks file turned out to be these links, and from here on they are what is left of it.
+        left.files.delete(sent[event.file]);
+        event.urls.forEach((url) => left.links.add(url));
+      }
       if (event.type === "item") {
         saved.push(event.item);
         if (part === "links" && event.index !== undefined) left.links.delete(links[event.index]);
-        // A bookmarks file comes back as its links, so it is done once they start to come.
-        if (part === "files") {
-          const name = event.item.url.startsWith("file:///") ? decodeURIComponent(event.item.url.slice(8)) : null;
-          left.files.forEach((file) => (name === null ? /\.html?$/i.test(file.name) : (sentAs.get(file) ?? file.name) === name) && left.files.delete(file));
-        }
+        else if (event.file !== undefined) left.files.delete(sent[event.file]);
+        else if (event.url) left.links.delete(event.url);
         void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
       }
-      if (event.type === "error") {
-        failed.push({ name: event.url ?? "", problem: event.message });
-        // A link out of a bookmarks file.
-        if (part === "files" && /^https?:/.test(event.url ?? "")) {
-          left.links.add(event.url!);
-          left.files.forEach((file) => /\.html?$/i.test(file.name) && left.files.delete(file));
-        }
-      }
+      if (event.type === "error") failed.push({ name: event.url ?? "", problem: event.message });
       show();
     };
     setProblems([]);
+    setSavedNow(0);
     show();
     try {
       if (links.length) await stream("/api/items/batch/stream", JSON.stringify({ urls: links }), mine.signal, hear("links"));
@@ -205,9 +206,8 @@ export function SaveModal() {
         const form = new FormData();
         for (const file of files) {
           try {
-            const sent = isPicture(file) ? await shrink(file) : file;
-            sentAs.set(file, sent.name);
-            form.append("files", sent);
+            form.append("files", isPicture(file) ? await shrink(file) : file);
+            sent.push(file);
           } catch (error) {
             totals.files--;
             failed.push({ name: file.name, problem: (error as Error).message });
@@ -226,6 +226,15 @@ export function SaveModal() {
     }
     if (stop.current !== mine) return;
     void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
+    if (failed.length || left.links.size || left.files.size) {
+      // Something is left, so the window stays and says itself what was saved.
+      setSaving(null);
+      setText(Array.from(left.links).join("\n"));
+      setFiles(files.filter((file) => left.files.has(file)));
+      setProblems(failed);
+      setSavedNow(saved.length);
+      return;
+    }
     if (saved.length) {
       const [only] = saved;
       toast({
@@ -238,11 +247,7 @@ export function SaveModal() {
           ) : undefined,
       });
     }
-    if (!failed.length) return close();
-    setSaving(null);
-    setText(Array.from(left.links).join("\n"));
-    setFiles(files.filter((file) => left.files.has(file)));
-    setProblems(failed);
+    close();
   };
 
   const onPaste = (e: ClipboardEvent) => {
@@ -338,13 +343,22 @@ export function SaveModal() {
               ))}
             </ul>
           )}
-          <div className="flex items-center justify-between gap-4">
-            <p role="status" className="text-[15px] text-quiet">
-              {saving && (saving.total > 1 ? `Saving, ${saving.done} of ${saving.total} done` : "Reading it and saving…")}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p role="status" className="text-[15px] text-quiet empty:hidden">
+              {saving
+                ? saving.total > 1
+                  ? `Saving, ${saving.done} of ${saving.total} done`
+                  : "Reading it and saving…"
+                : [
+                    savedNow > 0 && `${savedNow} saved.`,
+                    given.length > MAX_LINKS && `${given.length} links${savedNow ? " left" : ""}. Orchard saves ${MAX_LINKS} at a time, and the rest wait here.`,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
             </p>
-            <div className="flex gap-2">
+            <div className="flex justify-end gap-2 sm:ms-auto">
               <Button type="button" variant="outline" onClick={close}>
-                {busy ? "Stop" : "Cancel"}
+                {busy ? "Stop" : savedNow ? "Close" : "Cancel"}
               </Button>
               <Button type="submit" disabled={!count || busy} data-testid="button-save">
                 {count > 1 ? `Save ${count}` : "Save"}

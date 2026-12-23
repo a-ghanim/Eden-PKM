@@ -307,7 +307,8 @@ export async function registerRoutes(app: Express): Promise<void> {
             const item = await saveLink(userId, url);
             progress.success++;
             send({ type: "item", index, item, progress });
-            const connected = await connect(userId, item);
+            // Saved is saved, whether or not anything goes with it.
+            const connected = await connect(userId, item).catch(() => item);
             if (connected.connections.length) send({ type: "connections", itemId: item.id, connections: connected.connections, item: connected });
           } catch (error) {
             progress.failed++;
@@ -328,23 +329,24 @@ export async function registerRoutes(app: Express): Promise<void> {
     const progress = { success: 0, failed: 0, total: files.length };
     send({ type: "start", total: progress.total });
 
-    const attempt = async (name: string, save: () => Promise<SavedItem>) => {
+    // `from` says which upload it was, or which link of a bookmarks file.
+    const attempt = async (from: { file: number; url: string } | { url: string }, save: () => Promise<SavedItem>) => {
       try {
         const item = await save();
         progress.success++;
-        send({ type: "item", item, progress });
-        await connect(userId, item);
+        send({ type: "item", ...from, item, progress });
+        await connect(userId, item).catch(() => item);
       } catch (error) {
-        console.error(`Could not save ${name}:`, error);
+        console.error(`Could not save ${from.url}:`, error);
         progress.failed++;
-        send({ type: "error", url: name, message: error instanceof Error ? error.message : "Orchard couldn’t read this file.", progress });
+        send({ type: "error", ...from, message: error instanceof Error ? error.message : "Orchard couldn’t read this file.", progress });
       }
     };
 
-    for (const file of files) {
+    for (const [index, file] of Array.from(files.entries())) {
       const name = Buffer.from(file.originalname, "latin1").toString("utf8");
       if (pictureType(file.buffer)) {
-        await attempt(name, () => savePicture(userId, file.buffer, name));
+        await attempt({ file: index, url: name }, () => savePicture(userId, file.buffer, name));
         continue;
       }
       let read: ExtractedFile | null = null;
@@ -354,18 +356,22 @@ export async function registerRoutes(app: Express): Promise<void> {
       } catch (error) {
         problem = error;
       }
-      if (!read?.bookmarks) {
-        await attempt(name, async () => {
+      if (!read?.bookmarks?.length) {
+        await attempt({ file: index, url: name }, async () => {
           if (!read) throw problem;
+          if (read.bookmarks) throw new Error("There are no links in this bookmarks file.");
           return saveText(userId, name, read);
         });
         continue;
       }
-      const links = read.bookmarks.slice(0, 100);
+      const all = Array.from(new Map(read.bookmarks.map((link) => [link.url, link])).values());
+      const links = all.slice(0, 100);
+      // Every link in it, also the ones past the limit, so the window can keep what isn't saved.
+      send({ type: "links", file: index, urls: all.map((link) => link.url) });
       progress.total += links.length - 1;
       send({ type: "start", total: progress.total });
       const limit = pLimit(3);
-      await Promise.all(links.map((link) => limit(() => attempt(link.url, () => saveLink(userId, link.url, link.title)))));
+      await Promise.all(links.map((link) => limit(() => attempt({ url: link.url }, () => saveLink(userId, link.url, link.title)))));
     }
     send({ type: "complete", ...progress });
     res.end();

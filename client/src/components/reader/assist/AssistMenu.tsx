@@ -1,3 +1,4 @@
+import { AuthorInk } from "@/components/AuthorInk";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAssist } from "./AssistProvider";
 import type { HardMode } from "./store";
@@ -80,7 +81,7 @@ export function AssistMenu({ buttonRef }: { buttonRef?: React.Ref<HTMLButtonElem
         <div className="assist-menu" role="dialog" aria-label="Assist">
           <div className="am-legend">
             <span className="l-claude">{S.legendClaude}</span>
-            <span className="l-author">{S.legendAuthor}</span>
+            <span className="l-author"><AuthorInk /> is the author.</span>
           </div>
           {unavailable ? (
             <p className="am-note">{S.unreachable}</p>

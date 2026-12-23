@@ -50,6 +50,9 @@ const WANTED_KEY = "orchard-wanted";
 
 function FrontPage() {
   const [here, go] = useLocation();
+  useEffect(() => {
+    document.title = "Orchard: read what you save";
+  }, []);
   useLayoutEffect(() => {
     if (frontScroll) window.scrollTo({ top: frontScroll, behavior: "instant" });
     frontScroll = 0;
