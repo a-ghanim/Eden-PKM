@@ -58,6 +58,8 @@ export function SaveModal() {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [over, setOver] = useState(false);
+  /** Something that can be saved is being dragged over the window. */
+  const [coming, setComing] = useState(false);
   const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
   const [problems, setProblems] = useState<Outcome[]>([]);
   const stop = useRef<AbortController | null>(null);
@@ -66,7 +68,9 @@ export function SaveModal() {
     const list = Array.from(chosen);
     const taken = list.filter((f) => isPicture(f) || FILE.test(f.name));
     setProblems(list.filter((f) => !taken.includes(f)).map((f) => ({ name: f.name, problem: "Orchard can’t read this kind of file." })));
-    setFiles((now) => [...now, ...taken].slice(0, MAX_FILES));
+    const room = MAX_FILES - files.length;
+    if (taken.length > room) setProblems((now) => [...now, { name: "", problem: `Orchard takes ${MAX_FILES} files at a time. The rest were left out.` }]);
+    setFiles([...files, ...taken.slice(0, room)]);
   };
 
   // Paste or drop anywhere: the window opens with it already in place.
@@ -83,23 +87,58 @@ export function SaveModal() {
       else setText(links.join("\n"));
       setOpen(true);
     };
-    const holdsFiles = (e: globalThis.DragEvent) => Boolean(e.dataTransfer?.types.includes("Files"));
-    const dragover = (e: globalThis.DragEvent) => holdsFiles(e) && e.preventDefault();
-    const drop = (e: globalThis.DragEvent) => {
-      if (!holdsFiles(e) || e.defaultPrevented || busy) return;
+    // Links and pictures picked up on this page are not coming in from outside.
+    let ours = false;
+    let quiet = 0;
+    const holds = (e: globalThis.DragEvent, type: string) => Boolean(e.dataTransfer?.types.includes(type));
+    const wanted = (e: globalThis.DragEvent) => !ours && (holds(e, "Files") || (holds(e, "text/uri-list") && !typing(e.target)));
+    const over = () => {
+      window.clearTimeout(quiet);
+      setComing(false);
+    };
+    const dragstart = () => (ours = true);
+    const dragend = () => {
+      ours = false;
+      over();
+    };
+    const dragover = (e: globalThis.DragEvent) => {
+      if (!wanted(e)) return;
       e.preventDefault();
-      add(e.dataTransfer!.files);
+      e.dataTransfer!.dropEffect = busy ? "none" : "copy";
+      if (busy) return;
+      setComing(true);
+      // Leaving the window is not always told, but this event stops coming.
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(over, 400);
+    };
+    const drop = (e: globalThis.DragEvent) => {
+      over();
+      if (!wanted(e)) return void (ours = false);
+      // Not caught, the browser would leave Orchard and open what was dropped.
+      const handled = e.defaultPrevented;
+      e.preventDefault();
+      if (handled || busy) return;
+      const { files: dropped } = e.dataTransfer!;
+      const links = linksIn(e.dataTransfer!.getData("text/uri-list"));
+      if (dropped.length) add(dropped);
+      else if (links.length) setText((now) => [now.trim(), ...links].filter(Boolean).join("\n"));
+      else return;
       setOpen(true);
     };
     window.addEventListener("paste", paste);
+    window.addEventListener("dragstart", dragstart);
+    window.addEventListener("dragend", dragend);
     window.addEventListener("dragover", dragover);
     window.addEventListener("drop", drop);
     return () => {
       window.removeEventListener("paste", paste);
+      window.clearTimeout(quiet);
+      window.removeEventListener("dragstart", dragstart);
+      window.removeEventListener("dragend", dragend);
       window.removeEventListener("dragover", dragover);
       window.removeEventListener("drop", drop);
     };
-  }, [open, busy, setOpen]);
+  }, [open, busy, files, setOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => {
     stop.current?.abort();
@@ -186,12 +225,19 @@ export function SaveModal() {
     add(e.clipboardData.files);
   };
   const onDrop = (e: DragEvent) => {
-    e.preventDefault();
     setOver(false);
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault();
     if (!busy) add(e.dataTransfer.files);
   };
 
   return (
+    <>
+      {coming && !open && (
+        <div role="status" className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-md border-2 border-dashed border-foreground bg-background/90" data-testid="drop-anywhere">
+          <p className="font-reader text-[28px] font-medium tracking-[-0.01em]">Drop it to save it</p>
+        </div>
+      )}
     <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
       <DialogContent className="gap-5 sm:max-w-lg" onPaste={onPaste}>
         <DialogHeader>
@@ -218,9 +264,9 @@ export function SaveModal() {
           <label
             onDragOver={(e) => {
               e.preventDefault();
-              setOver(true);
+              if (!busy) setOver(true);
             }}
-            onDragLeave={() => setOver(false)}
+            onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
             onDrop={onDrop}
             className={`block cursor-pointer rounded-md border border-dashed p-5 text-[15px] text-muted-foreground transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${over ? "border-foreground bg-muted" : "border-input hover:border-foreground"}`}
             data-testid="dropzone-save"
@@ -278,5 +324,6 @@ export function SaveModal() {
         </form>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

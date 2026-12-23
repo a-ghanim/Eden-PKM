@@ -131,7 +131,7 @@ export default function BookmarkletPage() {
                 </li>
                 <li className="flex gap-3">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full bg-accent/20 text-accent flex items-center justify-center text-xs font-medium">2</span>
-                  <span>Drag the green "Save to Orchard" button above to your bookmarks bar</span>
+                  <span>Drag the "Save to Orchard" button above to your bookmarks bar</span>
                 </li>
                 <li className="flex gap-3">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full bg-accent/20 text-accent flex items-center justify-center text-xs font-medium">3</span>

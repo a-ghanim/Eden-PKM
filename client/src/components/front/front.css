@@ -3,11 +3,17 @@
  * Claude's cobalt in Plex Sans, hairlines, square corners. Only the layout is new.
  */
 .front {
+  /* What was saved lies on the page a shade off it. */
+  --sheet: #262626;
+  --line: var(--ink1);
   --wide: 1720px;
   --edge: clamp(48px, 4vw, 88px);
   min-height: 100vh;
   overflow-x: clip;
   font: 400 17px/1.55 var(--sans);
+}
+html.light .front {
+  --sheet: #fffefb;
 }
 .front h1,
 .front h2 {
@@ -42,6 +48,26 @@
   align-items: center;
   justify-content: space-between;
   height: 72px;
+}
+.front-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.front-theme {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink1);
+}
+.front-theme:last-child {
+  margin-inline-end: -13px;
+}
+.front-theme svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
 }
 .front .wordmark {
   color: var(--ink1);
@@ -147,8 +173,13 @@
   touch-action: pan-y pinch-zoom;
   will-change: transform;
 }
+/* The layer has the pointer while something is held, so the hand is drawn from there. */
+.pile[data-holding],
 .pile[data-holding] .thing {
   cursor: grabbing;
+}
+.pile .thing[data-held] {
+  z-index: 1;
 }
 
 /* Claude's lines run behind the things and come out over them. */
@@ -169,19 +200,20 @@
 .thing {
   box-sizing: border-box;
   border: 1px solid var(--ink1);
-  background: #fffefb;
+  background: var(--sheet);
   font: 400 var(--u, 16px) / 1.4 var(--sans);
   color: var(--ink1);
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .thing[data-picked],
 .thing[data-partner] {
-  outline: 2px solid var(--ink1);
+  outline: 2px solid var(--line);
   outline-offset: 3px;
 }
 .thing[data-partner] {
-  outline-color: var(--ink2);
+  --line: var(--ink2);
 }
 .front .thing p {
   margin: 0;
@@ -222,7 +254,11 @@
 }
 .thing.is-video {
   width: 17em;
+  /* A player is dark in either theme. */
+  --ink1: #16151a;
+  --paper: #f7f6f2;
   aspect-ratio: 16 / 9;
+  border-color: var(--line);
   background: var(--ink1);
   color: var(--paper);
 }
@@ -335,7 +371,7 @@
   height: 2.5em;
   padding-inline: 0.8em 1em;
   border: 1px solid var(--ink1);
-  background: #fffefb;
+  background: var(--sheet);
   font: 400 var(--u, 20px) / 1 var(--sans);
   white-space: nowrap;
   color: var(--ink1);
@@ -383,7 +419,9 @@
   z-index: 3;
   bottom: var(--over, 62%);
   left: 0;
-  width: var(--span, 100%);
+  width: fit-content;
+  max-width: var(--span, 100%);
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -412,6 +450,9 @@
   max-width: 34em;
   font-weight: 500;
   color: var(--ink2);
+}
+.ground-words button {
+  pointer-events: auto;
 }
 .ground-words > div {
   display: flex;
@@ -636,6 +677,10 @@ html:has(.reader-page) .front-answer.ask-answer {
   background: var(--paper);
   color: var(--ink1);
   padding: 112px var(--edge);
+}
+/* On a dark page the band is no longer a change of light, so two rules hold it. */
+html.dark .night {
+  border-block: 1px solid var(--rule);
 }
 .night-in {
   position: relative;
