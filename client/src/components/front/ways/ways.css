@@ -52,10 +52,10 @@
   position: absolute;
 }
 /* Every moving part runs on one clock. */
-.way-in :where(.hand, .hand svg, .w-tag, .w-picked, .w-hint, .w-pasted, .w-save, .w-notice, .w-drop, .w-sheet, .w-send, .w-count, .w-heap i, .spine) {
+.way-in :where(.hand, .hand svg, .w-tag, .w-picked, .w-hint, .w-pasted, .w-save, .w-notice, .w-drop, .w-sheet, .w-send, .w-count, .w-heap i, .saved-row) {
   animation: 4s linear var(--wait, 0ms) backwards paused;
 }
-.way-in[data-on] :where(.hand, .hand svg, .w-tag, .w-picked, .w-hint, .w-pasted, .w-save, .w-notice, .w-drop, .w-sheet, .w-send, .w-count, .w-heap i, .spine) {
+.way-in[data-on] :where(.hand, .hand svg, .w-tag, .w-picked, .w-hint, .w-pasted, .w-save, .w-notice, .w-drop, .w-sheet, .w-send, .w-count, .w-heap i, .saved-row) {
   animation-play-state: running;
 }
 
@@ -75,8 +75,8 @@
   stroke-width: 1.4;
   stroke-linejoin: round;
 }
-.way .spine {
-  --u: 2.75em;
+.way .saved-row {
+  --u: 1.9em;
   bottom: 0;
   left: 10cqw;
 }
@@ -158,7 +158,7 @@
 .is-link .is-put {
   animation-name: link-put;
 }
-.is-link .spine {
+.is-link .saved-row {
   animation-name: link-land;
 }
 @keyframes link-hand {
@@ -281,7 +281,7 @@
   background: var(--ink1);
   color: var(--paper);
   font: 500 1.5em/1 var(--sans);
-  top: calc(5.4em / 1.5);
+  bottom: calc(1em / 1.5);
   right: calc(1em / 1.5);
 }
 .w-window b {
@@ -313,7 +313,7 @@
 .is-button .w-notice {
   animation-name: button-notice;
 }
-.is-button .spine {
+.is-button .saved-row {
   animation-name: button-land;
 }
 @keyframes button-hand {
@@ -392,7 +392,7 @@
   box-sizing: border-box;
   top: 4em;
   left: 4em;
-  width: 9.4em;
+  width: 12em;
   height: 9.6em;
   border: 1px dashed var(--rule-strong);
 }
@@ -407,7 +407,7 @@
   background: linear-gradient(225deg, transparent 1.55em, var(--ink1) 1.55em calc(1.55em + 1px), #fffefb calc(1.55em + 1px));
   border: 1px solid var(--ink1);
   clip-path: polygon(0 0, calc(100% - 2.2em) 0, 100% 2.2em, 100% 100%, 0 100%);
-  transform: translate(17.8em, 0.4em);
+  transform: translate(16.5em, 0.4em);
 }
 .w-sheet i {
   display: block;
@@ -425,6 +425,19 @@
   text-align: center;
   font: 500 1.25em/1 var(--sans);
 }
+.w-sheet.is-picture {
+  width: 12em;
+  padding: 0;
+  background: #fffefb;
+  clip-path: none;
+}
+.w-sheet.is-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 40% 85%;
+}
 .is-file .hand {
   transform: translate(33em, 20em);
   animation-name: file-hand;
@@ -435,7 +448,7 @@
 .is-file .w-drop {
   animation-name: file-drop;
 }
-.is-file .spine {
+.is-file .saved-row {
   left: 42.5cqw;
   animation-name: file-land;
 }
@@ -469,10 +482,10 @@
   }
   52%,
   55% {
-    transform: translate(17.8em, 0.4em) rotate(-4deg);
+    transform: translate(16.5em, 0.4em) rotate(-4deg);
   }
   58% {
-    transform: translate(17.8em, 0.4em);
+    transform: translate(16.5em, 0.4em);
   }
 }
 @keyframes file-drop {
@@ -539,7 +552,7 @@
   margin-top: -0.35em;
   background: var(--ink1);
 }
-/* The books drop from behind it. */
+/* The links drop from behind it. */
 .w-count {
   --n: 100;
   z-index: 1;
@@ -559,24 +572,16 @@
 .w-heap {
   right: 2.6em;
   bottom: 0;
-  width: 17.4em;
+  width: 15.4em;
   display: flex;
   flex-direction: column-reverse;
-  align-items: flex-start;
 }
 .w-heap i {
   box-sizing: border-box;
   height: 1.6em;
   margin-top: -1px;
   border: 1px solid var(--ink1);
-  background:
-    linear-gradient(currentColor, currentColor) 0.5em 0 / 1px 100% no-repeat,
-    linear-gradient(currentColor, currentColor) calc(100% - 0.5em) 0 / 1px 100% no-repeat,
-    var(--cloth);
-}
-.w-heap .on-ink {
-  --cloth: var(--ink1);
-  color: var(--paper);
+  background: linear-gradient(var(--ink1), var(--ink1)) 0.45em 50% / 0.55em 0.55em no-repeat, linear-gradient(var(--rule-strong), var(--rule-strong)) 1.5em 50% / calc(100% - 2.4em) 1px no-repeat, #fffefb;
 }
 .is-bookmarks .hand {
   transform: translate(18.4em, 21.5em);

@@ -95,8 +95,10 @@
 .hero {
   position: relative;
   display: flex;
-  min-height: min(calc(100svh - 72px), 1000px);
-  padding-block: 64px 40px;
+  --top: 64px;
+  --h1: min(196px, (100vw - 2 * var(--edge) - 16px) / 8.65);
+  min-height: min(calc(100svh - 72px), max(52vw, 640px), 1000px);
+  padding-block: var(--top) 40px;
   border-bottom: 1px solid var(--rule-strong);
 }
 .hero-in {
@@ -104,12 +106,12 @@
   flex-direction: column;
 }
 .hero h1 {
-  font-size: min(196px, (100vw - 2 * var(--edge) - 16px) / 8.65);
+  font-size: var(--h1);
   line-height: 1;
   letter-spacing: -0.035em;
 }
 .hero-words {
-  max-width: 440px;
+  max-width: 410px;
   margin-top: auto;
 }
 .hero-lead {
@@ -124,8 +126,8 @@
   gap: 28px;
   margin: 26px 0 32px;
 }
-/* The spines fall over the whole hero, and the page under them stays pressable. */
-.stack {
+/* The things fall over the whole hero, and the page under them stays pressable. */
+.pile {
   position: absolute;
   z-index: 2;
   inset: -72px 0 0;
@@ -133,10 +135,10 @@
   pointer-events: none;
   opacity: 0;
 }
-.stack[data-ready] {
+.pile[data-ready] {
   opacity: 1;
 }
-.stack .spine {
+.pile .thing {
   position: absolute;
   top: 0;
   left: 0;
@@ -145,52 +147,211 @@
   touch-action: pan-y pinch-zoom;
   will-change: transform;
 }
-.stack[data-holding] .spine {
+.pile[data-holding] .thing {
   cursor: grabbing;
 }
 
-/* ---------- a piece, seen by its spine ---------- */
-.spine {
-  --em: var(--u, 40px);
+/* Claude's lines run behind the things and come out over them. */
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ink2);
+  stroke-width: 2;
+}
+.wires [data-lit] {
+  stroke-width: 3.5;
+}
+
+/* ---------- something saved, as it looks on a screen ---------- */
+.thing {
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.2em;
-  width: max-content;
-  height: 1.85em;
-  padding-inline: 0.95em;
   border: 1px solid var(--ink1);
-  font: 500 var(--em) / 1 var(--serif);
-  letter-spacing: -0.015em;
-  white-space: nowrap;
+  background: #fffefb;
+  font: 400 var(--u, 16px) / 1.4 var(--sans);
   color: var(--ink1);
-  background:
-    linear-gradient(currentColor, currentColor) 0.42em 0 / 1px 100% no-repeat,
-    linear-gradient(currentColor, currentColor) calc(100% - 0.42em) 0 / 1px 100% no-repeat,
-    var(--cloth);
   user-select: none;
   -webkit-user-select: none;
 }
-.spine.is-m {
-  --em: calc(var(--u, 40px) * 0.8);
+.thing[data-picked],
+.thing[data-partner] {
+  outline: 2px solid var(--ink1);
+  outline-offset: 3px;
 }
-.spine.is-s {
-  --em: calc(var(--u, 40px) * 0.64);
+.thing[data-partner] {
+  outline-color: var(--ink2);
 }
-.spine-by {
-  font: italic 400 max(13px, 0.54em) / 1 var(--serif);
-  letter-spacing: 0;
+.front .thing p {
+  margin: 0;
 }
-.on-paper {
-  --cloth: #fffefb;
+.thing b {
+  font-weight: 500;
 }
-.on-tint {
-  --cloth: #e7e3d8;
+.thing svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
 }
-.spine.on-ink {
-  --cloth: var(--ink1);
+.thing.is-page {
+  width: 18em;
+  padding-bottom: 1em;
+}
+.t-address {
+  display: block;
+  margin-bottom: 0.85em;
+  padding: 0.6em 1em;
+  border-bottom: 1px solid var(--ink1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8em;
+  color: var(--grey);
+}
+.thing.is-page b {
+  display: block;
+  padding-inline: 0.5em;
+  font: 500 1.7em/1.1 var(--serif);
+  letter-spacing: -0.015em;
+}
+.front .thing.is-page p {
+  margin-top: 0.5em;
+  padding-inline: 0.85em;
+  font: 400 1em/1.4 var(--serif);
+}
+.thing.is-video {
+  width: 17em;
+  aspect-ratio: 16 / 9;
+  background: var(--ink1);
   color: var(--paper);
+}
+.front .thing.is-video b {
+  display: block;
+  padding: 0.75em 0.8em 0;
+  font: 500 1.25em/1.1 var(--serif);
+}
+.t-by {
+  display: block;
+  padding: 0.35em 1.2em 0;
+  font-size: 0.85em;
+}
+.t-play {
+  position: absolute;
+  bottom: 1em;
+  left: 1em;
+  display: grid;
+  place-items: center;
+  width: 3.2em;
+  height: 3.2em;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink1);
+}
+.t-play svg {
+  margin-inline-start: 0.15em;
+  fill: currentColor;
+}
+.t-time {
+  position: absolute;
+  right: 0.9em;
+  bottom: 0.7em;
+  font-size: 0.85em;
+}
+.thing.is-post {
+  width: 14em;
+  padding: 0.9em 1em 0.8em;
+}
+.t-who,
+.t-when {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.85em;
+  color: var(--grey);
+}
+.t-who b {
+  color: var(--ink1);
+}
+.t-who i {
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  margin-inline-end: 0.2em;
+  border-radius: 50%;
+  background: var(--ink1);
+  color: var(--paper);
+  font-style: normal;
+}
+.front .thing.is-post p {
+  margin: 0.5em 0 0.35em;
+  font-size: 1.2em;
+  line-height: 1.3;
+}
+.thing.is-picture {
+  width: 14em;
+}
+.thing.is-picture img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 949;
+  pointer-events: none;
+}
+.thing.is-file {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  width: max-content;
+  padding: 0.7em 1.3em 0.7em 0.8em;
+}
+.thing.is-file > span {
+  display: grid;
+  color: var(--grey);
+  line-height: 1.35;
+}
+.thing.is-file b {
+  color: var(--ink1);
+}
+.t-sheet {
+  display: grid;
+  place-items: end center;
+  width: 2.5em;
+  height: 3.1em;
+  padding-bottom: 0.45em;
+  background: var(--ink1);
+  clip-path: polygon(0 0, 68% 0, 100% 26%, 100% 100%, 0 100%);
+  color: var(--paper);
+  font: 500 0.95em/1 var(--sans);
+}
+
+/* ---------- the same, once it is in the library: one line ---------- */
+.saved-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  width: max-content;
+  height: 2.5em;
+  padding-inline: 0.8em 1em;
+  border: 1px solid var(--ink1);
+  background: #fffefb;
+  font: 400 var(--u, 20px) / 1 var(--sans);
+  white-space: nowrap;
+  color: var(--ink1);
+}
+.saved-row svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+.saved-row b {
+  font: 500 1.2em/1 var(--serif);
+  letter-spacing: -0.01em;
+}
+.saved-row span {
+  margin-inline-start: 0.4em;
+  font-size: 0.8em;
+  color: var(--grey);
 }
 .heap {
   display: flex;
@@ -198,10 +359,13 @@
   align-items: flex-start;
   border-bottom: 1px solid var(--rule-strong);
 }
-.heap .spine:nth-child(1) {
+.heap .saved-row:not(:first-child) {
+  margin-bottom: -1px;
+}
+.heap .saved-row:nth-child(1) {
   margin-inline-start: 4%;
 }
-.heap .spine:nth-child(2) {
+.heap .saved-row:nth-child(2) {
   margin-inline-start: 11%;
 }
 
@@ -210,41 +374,52 @@
   --side: max(var(--edge), (100vw - var(--wide)) / 2);
   position: absolute;
   bottom: 0;
-  left: calc(var(--side) + 500px);
+  left: calc(var(--side) + 470px);
   right: var(--side);
-  height: 63%;
+  top: calc(var(--top) + var(--h1) * 1.15);
 }
 .ground-words {
   position: absolute;
   z-index: 3;
-  top: 0;
-  right: 0;
-  width: min(100%, 620px);
-  text-align: end;
-}
-/* Room for the longest first line, so the page holds still. */
-.ground-words p {
+  bottom: var(--over, 62%);
+  left: 0;
+  width: var(--span, 100%);
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  min-height: 116px;
+  gap: 8px;
 }
-.ground-words q {
-  quotes: none;
-  text-wrap: balance;
-  font: 400 24px/1.3 var(--serif);
+/* Room for the longest one, so the page holds still. */
+.ground-words p {
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  min-height: 100px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--grey);
+}
+/* Something may come to rest behind the words: they stay readable over it. */
+.ground-words p > * {
+  width: fit-content;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--paper);
+}
+.ground-words b {
+  font: 400 22px/1.3 var(--serif);
   color: var(--ink1);
 }
-.ground-words cite {
-  margin-top: 8px;
-  font: 400 15px/1.4 var(--sans);
-  color: var(--grey);
+.ground-words .is-claude {
+  max-width: 34em;
+  font-weight: 500;
+  color: var(--ink2);
 }
 .ground-words > div {
   display: flex;
-  justify-content: flex-end;
+  align-self: flex-start;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--paper);
+  flex: none;
   gap: 24px;
-  margin-top: 4px;
 }
 
 /* ---------- Claude's note over a word ---------- */
@@ -299,7 +474,7 @@
   margin: 0;
 }
 .specimen .heap {
-  --u: clamp(26px, 2.9vw, 52px);
+  --u: clamp(17px, 1.7vw, 30px);
   max-width: 1000px;
 }
 .specimen blockquote {
@@ -504,7 +679,7 @@ html:has(.reader-page) .front-answer.ask-answer {
   margin: 72px 0 0;
 }
 .sleeve .heap {
-  --u: clamp(22px, 1.7vw, 30px);
+  --u: clamp(15px, 1.15vw, 20px);
 }
 .sleeve blockquote {
   margin: 20px 0 0;
@@ -542,12 +717,24 @@ html:has(.reader-page) .front-answer.ask-answer {
   border-top: 1px solid var(--rule-strong);
 }
 .shelf li {
+  border-bottom: 1px solid var(--rule-strong);
+}
+.shelf button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px 24px;
-  padding-block: 14px;
-  border-bottom: 1px solid var(--rule-strong);
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+.shelf button:hover .shelf-title {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 .shelf-title {
   grid-column: 1 / -1;
@@ -557,9 +744,6 @@ html:has(.reader-page) .front-answer.ask-answer {
 .shelf-at {
   font-size: 15px;
   color: var(--grey);
-}
-.shelf-at.is-open {
-  color: var(--ink1);
 }
 .front-foot {
   display: flex;
@@ -738,7 +922,8 @@ html:has(.reader-page) .front-answer.ask-answer {
     column-gap: 32px;
   }
   .hero {
-    padding-block: 52px 32px;
+    --top: 52px;
+    padding-bottom: 32px;
   }
   .hero-words {
     max-width: 380px;
@@ -808,18 +993,18 @@ html:has(.reader-page) .front-answer.ask-answer {
   .hero-ground {
     left: calc(var(--edge) - 12px);
     right: calc(var(--edge) - 12px);
+    top: auto;
     bottom: 170px;
     height: 340px;
     border-bottom: 1px solid var(--rule-strong);
   }
   .ground-words {
     top: calc(100% + 12px);
+    bottom: auto;
     left: 12px;
     right: 12px;
-    text-align: start;
-  }
-  .ground-words > div {
-    justify-content: flex-start;
+    width: auto;
+    gap: 4px;
   }
   .night-in {
     grid-template-columns: minmax(0, 1fr);
@@ -858,23 +1043,44 @@ html:has(.reader-page) .front-answer.ask-answer {
     height: 60px;
   }
   .hero {
-    padding-block: 20px 456px;
+    padding-block: 20px 556px;
   }
-  .stack {
+  .pile {
     top: -60px;
   }
   .hero-ground {
     left: 4px;
     right: 4px;
     bottom: 188px;
-    height: 256px;
+    height: 360px;
+  }
+  /* Two heaps side by side: each thing is narrower, so its words stay readable. */
+  .thing.is-page {
+    width: 14em;
+  }
+  .front .thing.is-page p {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .t-address,
+  .t-by {
+    font-size: 0.9em;
+  }
+  .thing.is-video {
+    width: 14.5em;
+  }
+  .front .thing.is-video b {
+    font-size: 1.1em;
+    white-space: nowrap;
   }
   .ground-words {
     left: 16px;
     right: 16px;
     width: auto;
   }
-  .ground-words q {
+  .ground-words b {
     font-size: 20px;
   }
   .ground-words p {

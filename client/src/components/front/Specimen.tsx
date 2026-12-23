@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Spine } from "./stack/Spine";
-import { MONTAIGNE, PLATO, SWIFT } from "./stack/volumes";
+import { Row } from "./stack/Thing";
+import { PAGE, POST, VIDEO } from "./stack/things";
 
 /**
  * The headline carries Claude's note on one word. The black is there first; the blue arrives once the fonts have.
@@ -39,8 +39,8 @@ export function Specimen({ className = "specimen" }: { className?: string }) {
   return (
     <figure className={className}>
       <div className="heap" aria-hidden="true">
-        {[MONTAIGNE, SWIFT, PLATO].map((v) => (
-          <Spine key={v.title} volume={v} />
+        {[VIDEO, POST, PAGE].map((saved) => (
+          <Row key={saved.title} saved={saved} />
         ))}
       </div>
       <blockquote>“An orchard carried in a sleeve.”</blockquote>

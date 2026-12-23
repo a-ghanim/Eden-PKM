@@ -1,20 +1,23 @@
 import * as CANNON from "cannon-es";
 
-/** Where a spine stands: the middle of it, in pixels from the top left of the layer. */
+/** Where a thing lies: the middle of it, in pixels from the top left of the layer. */
 export interface Place {
   el: HTMLElement;
   x: number;
   y: number;
-  /** Its own size, before it is stood on end. */
   w: number;
   h: number;
-  upright: boolean;
 }
+
+/** Where one is right now, and how far it is turned. */
+export type Pose = Pick<Place, "x" | "y" | "w" | "h"> & { turn: number };
 
 export interface Bounds {
   left: number;
   right: number;
   floor: number;
+  /** Words standing over the pile: nothing should come to rest in front of them. */
+  words?: { left: number; right: number; bottom: number };
 }
 
 export interface Fall {
@@ -32,15 +35,16 @@ export function put(el: HTMLElement, x: number, y: number, turn: number) {
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const PX = 100;
-/** Small steps: at sixty a second the spines tremble where they touch. */
+/** Small steps: at sixty a second the things tremble where they touch. */
 const STEP = 1 / 240;
-/** The two ways a title reads: lying, and on end with its top to the right. */
-const READABLE = [0, -Math.PI / 2];
 const LOOSE = 1;
 const FIXED = 2;
+const WALL = 4;
+/** How often one tries to get back to its place before it is left where it lies. */
+const TRIES = 4;
 
-/** Lets the spines fall, be thrown, and come to rest. They are plain page elements; this only moves them. */
-export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fall {
+/** Lets the things fall, be thrown, and come to rest. They are plain page elements; this only moves them. */
+export function startFall(layer: HTMLElement, onPress: (i: number) => void, onMove: (poses: Pose[]) => void): Fall {
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -24, 0) });
   world.allowSleep = true;
   (world.solver as CANNON.GSSolver).iterations = 14;
@@ -50,16 +54,18 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
   world.defaultContactMaterial.contactEquationRelaxation = 6;
   world.defaultContactMaterial.frictionEquationRelaxation = 6;
 
-  let loose: { place: Place; body: CANNON.Body; was: [number, number, number] }[] = [];
+  let loose: { place: Place; body: CANNON.Body; was: [number, number, number]; tries: number }[] = [];
   const touching = new Set<CANNON.Body>();
   let fixed: CANNON.Body[] = [];
+  /** Until somebody touches it, each thing comes straight down onto its own place. */
+  let landing = false;
   let box: Bounds = { left: 0, right: 0, floor: 0 };
   let held: { i: number; x: number; y: number; dx: number; dy: number; from: [number, number]; at: number; moved: boolean; id: number } | null = null;
 
   const angle = (b: CANNON.Body) => 2 * Math.atan2(b.quaternion.z, b.quaternion.w);
 
-  function wall(x: number, y: number, w: number, h: number) {
-    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: FIXED, collisionFilterMask: LOOSE });
+  function wall(group: number, x: number, y: number, w: number, h: number) {
+    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: group, collisionFilterMask: LOOSE });
     b.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, 2)));
     b.position.set(x, y, 0);
     world.addBody(b);
@@ -68,13 +74,14 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
 
   function drop(places: Place[], bounds: Bounds) {
     held = null;
+    landing = true;
     for (const b of [...fixed, ...loose.map((l) => l.body)]) world.removeBody(b);
     fixed = [];
     box = bounds;
     const floor = -bounds.floor / PX;
-    wall(0, floor - 2, 100, 4);
-    wall(bounds.left / PX - 2, floor + 30, 4, 80);
-    wall(bounds.right / PX + 2, floor + 30, 4, 80);
+    wall(FIXED, 0, floor - 2, 100, 4);
+    wall(WALL, bounds.left / PX - 2, floor + 30, 4, 80);
+    wall(WALL, bounds.right / PX + 2, floor + 30, 4, 80);
     loose = places.map((place, i) => {
       const body = new CANNON.Body({
         mass: (place.w * place.h) / PX / PX,
@@ -88,13 +95,12 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
         collisionFilterMask: LOOSE | FIXED,
       });
       // Everything happens on the page: nothing leaves it, and nothing turns out of it.
-      body.linearFactor.set(1, 1, 0);
+      body.linearFactor.set(0, 1, 0);
       body.angularFactor.set(0, 0, 1);
       body.addShape(new CANNON.Box(new CANNON.Vec3(place.w / 2 / PX, place.h / 2 / PX, 0.5)));
-      const turn = place.upright ? -Math.PI / 2 : 0;
-      body.quaternion.setFromEuler(0, 0, turn + (Math.random() - 0.5) * 0.16);
+      body.quaternion.setFromEuler(0, 0, (Math.random() - 0.5) * 0.1);
       world.addBody(body);
-      return { place, body, was: [body.position.x, body.position.y, angle(body)] };
+      return { place, body, was: [body.position.x, body.position.y, angle(body)], tries: 0 };
     });
     stir(4);
   }
@@ -105,9 +111,9 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       was[1] = body.position.y;
       was[2] = angle(body);
       if (body.sleepState === CANNON.Body.SLEEPING || i === held?.i) return;
-      // In the air a spine turns the way it can be read, lying or on end. Once it touches something, only one that is nearly upside down is helped:
+      // In the air a thing turns the right way up. Once it touches something, only one that is far over is helped:
       // holding the others straight would leave them hanging on nothing.
-      const off = READABLE.map((t) => wrap(t - was[2])).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
+      const off = wrap(-was[2]);
       const over = Math.min(Math.abs(off) - (touching.has(body) ? 0.9 : 0.02), 0.6);
       if (over > 0) body.torque.z += (Math.sign(off) * over * 300 - body.angularVelocity.z * 28) * body.inertia.z;
     });
@@ -130,11 +136,33 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
   }
   /** Between two steps, `part` of the way: a screen does not refresh in time with them. */
   function draw(part: number) {
-    for (const { place, body, was } of loose) {
-      const a = angle(body);
-      const turned = wrap(a - was[2]);
-      put(place.el, (was[0] + (body.position.x - was[0]) * part) * PX, -(was[1] + (body.position.y - was[1]) * part) * PX, -(was[2] + turned * part));
+    const poses = loose.map(({ place, body, was }) => {
+      const x = (was[0] + (body.position.x - was[0]) * part) * PX;
+      const y = -(was[1] + (body.position.y - was[1]) * part) * PX;
+      const turn = -(was[2] + wrap(angle(body) - was[2]) * part);
+      put(place.el, x, y, turn);
+      return { x, y, w: place.w, h: place.h, turn };
+    });
+    onMove(poses);
+  }
+
+  /** One that came to rest on its side, or in front of the words, hops back towards its own place. */
+  function tidy(): boolean {
+    let any = false;
+    for (const it of loose) {
+      const { place, body } = it;
+      const [x, y] = [body.position.x * PX, -body.position.y * PX];
+      const w = box.words;
+      const amiss = Math.abs(wrap(angle(body))) > 0.4 || (w && y - place.h / 2 < w.bottom && x - place.w / 2 < w.right && x + place.w / 2 > w.left);
+      if (!amiss || it.tries >= TRIES) continue;
+      it.tries++;
+      any = true;
+      const up = 6 + it.tries;
+      body.wakeUp();
+      body.velocity.set(Math.max(-9, Math.min(9, ((place.x - x) / PX) * (12 / up))), up, 0);
+      body.angularVelocity.set(0, 0, 0);
     }
+    return any;
   }
 
   let frame = 0;
@@ -151,6 +179,7 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       lively = Math.max(0, lively - STEP);
     }
     // What only trembles is put to sleep, so nothing on the page moves for long by itself.
+    if (!lively && !held && !landing && tidy()) lively = 1.5;
     if (!lively && !held) loose.forEach(({ body }) => body.velocity.length() < 0.6 && body.sleep());
     const moving = held || loose.some(({ body }) => body.sleepState !== CANNON.Body.SLEEPING);
     draw(moving ? owed / STEP : 1);
@@ -160,9 +189,20 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
   function run() {
     if (!frame && seen && !document.hidden) frame = requestAnimationFrame(tick);
   }
+  function free() {
+    if (!landing) return;
+    landing = false;
+    for (const { body } of loose) {
+      body.linearFactor.set(1, 1, 0);
+      body.collisionFilterMask = LOOSE | FIXED | WALL;
+    }
+  }
   function stir(seconds: number) {
     lively = Math.max(lively, seconds);
-    loose.forEach(({ body }) => body.wakeUp());
+    loose.forEach((it) => {
+      it.tries = 0;
+      it.body.wakeUp();
+    });
     run();
   }
 
@@ -184,6 +224,7 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
     const [x, y] = at(e);
     if (!held.moved && Math.hypot(x - held.from[0], y - held.from[1]) > 6) {
       held.moved = true;
+      free();
       layer.dataset.holding = "true";
     }
     if (!held.moved) return;
@@ -222,6 +263,7 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
   return {
     drop,
     shake: () => {
+      free();
       for (const { body } of loose) {
         body.velocity.set((Math.random() - 0.5) * 5, 5 + Math.random() * 5, 0);
         body.angularVelocity.set(0, 0, (Math.random() - 0.5) * 6);
@@ -229,6 +271,7 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       stir(4);
     },
     nudge: (i) => {
+      free();
       const { body } = loose[i];
       stir(3);
       body.velocity.set(0, 4, 0);

@@ -60,7 +60,7 @@ function FrontPage() {
     else sessionStorage.setItem(WANTED_KEY, here);
     go(path);
   };
-  return <LandingPage onSignUp={() => open("/sign-up")} onSignIn={() => open("/sign-in")} onDemo={() => go("/demo")} />;
+  return <LandingPage onSignUp={() => open("/sign-up")} onSignIn={() => open("/sign-in")} onDemo={(url) => go(url ? `/demo?open=${encodeURIComponent(url)}` : "/demo")} />;
 }
 
 function AuthRoute({ mode }: { mode: AuthMode }) {
@@ -146,7 +146,7 @@ function MainRouter() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="dark">
+      <ThemeProvider>
         <EdenProvider>
           <TooltipProvider>
             <MainRouter />

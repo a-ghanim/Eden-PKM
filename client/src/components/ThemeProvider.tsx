@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useState } from "react";
 
 type Theme = "light" | "dark";
 
@@ -11,18 +11,16 @@ interface ThemeContextType {
 
 interface ThemeProviderProps {
   children: React.ReactNode;
-  defaultTheme?: Theme;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export function ThemeProvider({ children, defaultTheme = "dark" }: ThemeProviderProps) {
+export function ThemeProvider({ children }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("eden-theme") as Theme;
-      if (stored) return stored;
-    }
-    return defaultTheme;
+    const chosen = localStorage.getItem("eden-theme");
+    if (chosen === "light" || chosen === "dark") return chosen;
+    // Until somebody chooses, the reader looks the way their computer does.
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
 
   const [held, holdTheme] = useState<Theme | null>(null);
@@ -33,12 +31,10 @@ export function ThemeProvider({ children, defaultTheme = "dark" }: ThemeProvider
     root.classList.add(held ?? theme);
   }, [theme, held]);
 
-  useEffect(() => {
-    localStorage.setItem("eden-theme", theme);
-  }, [theme]);
-
   const toggleTheme = () => {
-    setTheme((prev) => (prev === "light" ? "dark" : "light"));
+    const next = theme === "light" ? "dark" : "light";
+    localStorage.setItem("eden-theme", next);
+    setTheme(next);
   };
 
   return (

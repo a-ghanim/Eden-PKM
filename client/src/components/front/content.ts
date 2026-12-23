@@ -1,4 +1,5 @@
-import { SAMPLE_BLOCKS, TUMBLED, STORY } from "@shared/sample";
+import { TUMBLED, STORY } from "@shared/sample";
+import { PAGE, PICTURE, POST, LETTER, VIDEO } from "./stack/things";
 import type { Block, Highlight } from "@shared/schema";
 
 const KEPT = "they will be hearers of many things and will have learned nothing";
@@ -9,12 +10,13 @@ export const PLATO_KEPT: Highlight = { id: "front-kept", block: 3, start: keptAt
 export const PLATO_LATER: Block[] = [{ type: "p", text: TUMBLED }];
 export const LAST_WORD = "reply";
 
-/** Words in each piece, counted from the Project Gutenberg texts (ebooks 1636, 575, 205 and 3600). */
+/** The demo's own library (server/demo/index.ts), as it says it there. */
 export const SHELF = [
-  { title: "Phaedrus", by: "Plato", words: SAMPLE_BLOCKS.reduce((n, b) => n + b.text.split(/\s+/).length, 0), at: `Stopped at “${LAST_WORD}”` },
-  { title: "Of Studies", by: "Francis Bacon", words: 505, at: "Not opened yet" },
-  { title: "Reading", by: "Henry David Thoreau", words: 3767, at: "Not opened yet" },
-  { title: "Of Books", by: "Michel de Montaigne", words: 5989, at: "Not opened yet" },
+  { ...LETTER, at: "4 min left" },
+  { ...VIDEO, at: "Video" },
+  { ...PICTURE, at: "Picture" },
+  { ...POST, at: "Post" },
+  { ...PAGE, at: "1 min" },
 ] as const;
 
 export const ASKS = [
