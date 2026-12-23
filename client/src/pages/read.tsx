@@ -977,7 +977,7 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
   };
 
   const words = bodyWords(blocks);
-  const partial = hasText && words < PARTIAL_WORDS;
+  const partial = hasText && !item.whole && words < PARTIAL_WORDS;
   const minutes = hasText ? `${readingMinutes(blocks)} min read` : null;
   const firstParagraph = blocks.find(isParagraph)?.text;
 

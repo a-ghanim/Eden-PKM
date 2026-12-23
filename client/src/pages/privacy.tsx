@@ -12,6 +12,7 @@ const PARTS: { title: string; says: string[] }[] = [
     title: "What Orchard keeps",
     says: [
       "Your email address, and your password in scrambled form. If you continue with Google, Orchard keeps your name, your email address and your Google account number, and nothing else from Google.",
+      "If you open the demo, Orchard makes you a library with no name or email on it. The library and all you add to it are deleted within two days, or when you leave the demo.",
       "What you save: the text of each article or file, its link, your highlights and questions, Claude’s answers, and where you stopped.",
     ],
   },
@@ -26,7 +27,7 @@ const PARTS: { title: string; says: string[] }[] = [
   },
   {
     title: "In your browser",
-    says: ["One cookie keeps you signed in for seven days, and a few settings, like light or dark, stay in your browser. To stop abuse, the network address behind a sign-up or a failed sign-in is kept for about two days."],
+    says: ["One cookie keeps you signed in for seven days, and a few settings, like light or dark, stay in your browser. To stop abuse, the network address behind a sign-up, a demo or a failed sign-in is kept for about two days."],
   },
   {
     title: "Taking it out, or deleting it",

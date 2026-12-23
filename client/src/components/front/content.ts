@@ -11,7 +11,7 @@ export const LAST_WORD = "reply";
 
 /** Words in each piece, counted from the Project Gutenberg texts (ebooks 1636, 575, 205 and 3600). */
 export const SHELF = [
-  { title: "Is writing bad for memory?", by: "Plato", words: SAMPLE_BLOCKS.reduce((n, b) => n + b.text.split(/\s+/).length, 0), at: `Stopped at “${LAST_WORD}”` },
+  { title: "Phaedrus", by: "Plato", words: SAMPLE_BLOCKS.reduce((n, b) => n + b.text.split(/\s+/).length, 0), at: `Stopped at “${LAST_WORD}”` },
   { title: "Of Studies", by: "Francis Bacon", words: 505, at: "Not opened yet" },
   { title: "Reading", by: "Henry David Thoreau", words: 3767, at: "Not opened yet" },
   { title: "Of Books", by: "Michel de Montaigne", words: 5989, at: "Not opened yet" },

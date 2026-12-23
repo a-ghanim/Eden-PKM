@@ -1,6 +1,6 @@
 import { users, type User, type InsertUser } from "@shared/models/auth";
 import { db } from "../db";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { scrypt, randomBytes } from "crypto";
 import { promisify } from "util";
@@ -26,6 +26,8 @@ export interface IAuthStorage {
   getUserByGoogleId(googleId: string): Promise<User | undefined>;
   isEmailTaken(email: string): Promise<boolean>;
   createGoogleUser(data: { googleId: string; email: string; firstName?: string; lastName?: string }): Promise<User>;
+  createGuest(): Promise<User>;
+  adoptGuest(id: string, data: { email: string; password?: string; googleId?: string; firstName?: string; lastName?: string }): Promise<User>;
   getUserByApiToken(token: string): Promise<User | undefined>;
   getOrCreateApiToken(userId: string): Promise<string>;
 }
@@ -70,6 +72,24 @@ class AuthStorage implements IAuthStorage {
     // Nobody knows this password, so the account opens only through Google.
     const password = await hashPassword(randomBytes(32).toString("hex"));
     return db.insert(users).values({ ...data, password }).returning().get();
+  }
+
+  /** A visitor to the open demo. The password is no hash of anything, so nobody can sign in to it. */
+  async createGuest(): Promise<User> {
+    return db.insert(users).values({ email: `${randomUUID()}@demo.invalid`, password: "none.none", guest: true }).returning().get();
+  }
+
+  /** The visitor makes an account: the same library, now theirs to keep. */
+  async adoptGuest(id: string, data: { email: string; password?: string; googleId?: string; firstName?: string; lastName?: string }): Promise<User> {
+    const password = await hashPassword(data.password ?? randomBytes(32).toString("hex"));
+    const user = db
+      .update(users)
+      .set({ ...data, password, guest: false })
+      .where(and(eq(users.id, id), eq(users.guest, true)))
+      .returning()
+      .get();
+    if (!user) throw new Error("No such guest");
+    return user;
   }
 
   async getUserByApiToken(token: string): Promise<User | undefined> {

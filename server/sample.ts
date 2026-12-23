@@ -9,13 +9,13 @@ import { db } from "./db";
  * ahead and go in where Claude's own answers are kept, so opening it makes no call. It is an ordinary save:
  * the reader can keep lines in it, ask about it or delete it.
  */
-export function addSample(userId: string): void {
+export function addSample(userId: string, about: Partial<SavedItem> = {}): string {
   const now = Date.now();
   const item: SavedItem = {
     id: randomUUID(),
     userId,
     url: "https://www.gutenberg.org/ebooks/1636",
-    title: "Is writing bad for memory?",
+    title: "Phaedrus",
     byline: "Plato, translated by Benjamin Jowett",
     siteName: "Project Gutenberg",
     domain: "gutenberg.org",
@@ -33,6 +33,8 @@ export function addSample(userId: string): void {
     highlights: [],
     connections: [],
     isRead: false,
+    whole: true,
+    ...about,
   };
   const made: [string, Assists | PlainWords][] = [
     [`assists:${item.id}`, SAMPLE_ASSISTS],
@@ -42,4 +44,5 @@ export function addSample(userId: string): void {
     tx.insert(savedItems).values({ id: item.id, userId, savedAt: item.savedAt, data: item }).run();
     for (const [key, data] of made) tx.insert(assistCache).values({ key, itemId: item.id, userId, data, createdAt: now }).run();
   });
+  return item.id;
 }

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/models/auth";
 
 type SafeUser = Omit<User, "password">;
@@ -62,14 +62,32 @@ async function logoutFn(): Promise<void> {
   });
 }
 
+/** Somebody else is here now: nothing fetched for the last person stays, and their own is fetched. */
+function arrived(queryClient: QueryClient, user: SafeUser | null) {
+  queryClient.setQueryData(["/api/auth/user"], user);
+  queryClient.resetQueries({ predicate: (q) => !String(q.queryKey[0]).startsWith("/api/auth/") });
+}
+
+let opening: Promise<SafeUser> | null = null;
+
+/** A library to try, with no account. Asked for once, however many times the page mounts meanwhile. */
+export async function openDemo(queryClient: QueryClient): Promise<void> {
+  const failed = "The demo didn’t open. Try again in a minute.";
+  opening ??= fetch("/api/demo", { method: "POST", credentials: "include" })
+    .catch(() => {
+      throw new Error(failed);
+    })
+    .then(async (response) => {
+      if (!response.ok) throw new Error(await reason(response, failed));
+      return response.json() as Promise<SafeUser>;
+    })
+    .finally(() => (opening = null));
+  arrived(queryClient, await opening);
+}
+
 export function useAuth() {
   const queryClient = useQueryClient();
-
-  /** Somebody else is here now: nothing fetched for the last person stays, and their own is fetched. */
-  const arrive = (user: SafeUser | null) => {
-    queryClient.setQueryData(["/api/auth/user"], user);
-    queryClient.resetQueries({ predicate: (q) => !String(q.queryKey[0]).startsWith("/api/auth/") });
-  };
+  const arrive = (user: SafeUser | null) => arrived(queryClient, user);
 
   const { data: user, isLoading } = useQuery<SafeUser | null>({
     queryKey: ["/api/auth/user"],

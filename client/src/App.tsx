@@ -32,6 +32,7 @@ function later(load: () => Promise<{ default: ComponentType }>) {
 const AppLayout = later(() => import("./AppLayout"));
 const ReadPage = later(() => import("@/pages/read"));
 const PrivacyPage = later(() => import("@/pages/privacy"));
+const DemoPage = later(() => import("@/pages/demo"));
 
 function Waiting() {
   return (
@@ -59,7 +60,7 @@ function FrontPage() {
     else sessionStorage.setItem(WANTED_KEY, here);
     go(path);
   };
-  return <LandingPage onSignUp={() => open("/sign-up")} onSignIn={() => open("/sign-in")} />;
+  return <LandingPage onSignUp={() => open("/sign-up")} onSignIn={() => open("/sign-in")} onDemo={() => go("/demo")} />;
 }
 
 function AuthRoute({ mode }: { mode: AuthMode }) {
@@ -83,7 +84,7 @@ function FrontDoor() {
 }
 
 function AuthenticatedApp() {
-  const { isLoading, isAuthenticated } = useAuth();
+  const { user, isLoading, isAuthenticated } = useAuth();
   const [here, go] = useLocation();
 
   useEffect(() => {
@@ -110,12 +111,9 @@ function AuthenticatedApp() {
     <Suspense fallback={<Waiting />}>
       <Switch>
         <Route path="/read/:id" component={ReadPage} />
-        <Route path="/sign-up">
-          <Redirect to="/" replace />
-        </Route>
-        <Route path="/sign-in">
-          <Redirect to="/" replace />
-        </Route>
+        {/* Somebody in the demo may still make an account, or sign in to theirs. */}
+        <Route path="/sign-up">{user?.guest ? <AuthRoute mode="sign-up" /> : <Redirect to="/" replace />}</Route>
+        <Route path="/sign-in">{user?.guest ? <AuthRoute mode="sign-in" /> : <Redirect to="/" replace />}</Route>
         <Route>
           <AppLayout />
         </Route>
@@ -128,6 +126,11 @@ function MainRouter() {
   return (
     <Switch>
       <Route path="/landing" component={FrontPage} />
+      <Route path="/demo">
+        <Suspense fallback={<Waiting />}>
+          <DemoPage />
+        </Suspense>
+      </Route>
       <Route path="/privacy">
         <Suspense fallback={<Waiting />}>
           <PrivacyPage />

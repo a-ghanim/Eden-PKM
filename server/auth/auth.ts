@@ -8,6 +8,7 @@ import { atLimit, clientIp, take } from "../limits";
 import { DatabaseSessionStore } from "./sessionStore";
 import { isOn, registerGoogleRoutes } from "./google";
 import { welcome } from "./welcome";
+import { addDemo, deleteGuest } from "../demo";
 
 declare global {
   namespace Express {
@@ -18,6 +19,7 @@ declare global {
       lastName: string | null;
       profileImageUrl: string | null;
       apiToken: string | null;
+      guest: boolean;
     }
   }
 }
@@ -94,8 +96,10 @@ export async function setupAuth(app: Express) {
         return res.status(400).json({ message: "That email already has an account. Sign in instead." });
       }
 
-      const user = await authStorage.createUser({ email, password, firstName, lastName });
-      welcome(user.id);
+      const user = req.user?.guest
+        ? await authStorage.adoptGuest(req.user.id, { email, password, firstName, lastName })
+        : await authStorage.createUser({ email, password, firstName, lastName });
+      if (!req.user?.guest) welcome(user.id);
       req.login(user, (err) => {
         if (err) return next(err);
         const { password: _, ...safeUser } = user;
@@ -128,8 +132,28 @@ export async function setupAuth(app: Express) {
 
   registerGoogleRoutes(app);
 
+  // The open demo: a library of its own for whoever asks, no account needed.
+  app.post("/api/demo", async (req, res, next) => {
+    try {
+      if (req.user) return res.json(req.user);
+      if (!take("guest", clientIp(req))) {
+        return res.status(429).json({ message: "Too many demos opened from here. Try again in an hour." });
+      }
+      const user = await authStorage.createGuest();
+      addDemo(user.id);
+      req.login(user, (err) => {
+        if (err) return next(err);
+        const { password: _, ...safeUser } = user;
+        return res.status(201).json(safeUser);
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // Logout
   app.post("/api/logout", (req, res) => {
+    if (req.user?.guest) deleteGuest(req.user.id);
     req.logout(() => {
       res.json({ message: "Logged out" });
     });

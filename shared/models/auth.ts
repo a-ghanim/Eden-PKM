@@ -20,6 +20,8 @@ export const users = sqliteTable("users", {
   apiToken: text("api_token").unique(),
   /** Google's own id for the person ("sub"), for an account made with Google. */
   googleId: text("google_id").unique(),
+  /** Somebody trying the open demo. Goes, with everything in it, a day later, unless it becomes an account. */
+  guest: integer("guest", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()),
 });

@@ -1,10 +1,11 @@
 import type { Volume } from "./Spine";
 
+/** A spine carries the title of a real work, as published. */
 export const PLATO: Volume = {
-  title: "Is writing bad for memory?",
+  title: "Phaedrus",
   by: "Plato",
   line: "At the Egyptian city of Naucratis, there was a famous old god, whose name was Theuth…",
-  size: "l",
+  size: "m",
   cloth: "paper",
 };
 export const SWIFT: Volume = {
@@ -18,7 +19,7 @@ export const HAZLITT: Volume = {
   title: "On the Pleasure of Hating",
   by: "Hazlitt",
   line: "There is a spider crawling along the matted floor of the room where I sit…",
-  size: "m",
+  size: "l",
   cloth: "tint",
 };
 export const BACON: Volume = {
@@ -49,10 +50,10 @@ export const MONTAIGNE: Volume = {
   size: "l",
   cloth: "tint",
 };
-export const READING: Volume = {
-  title: "Reading",
+export const WALDEN: Volume = {
+  title: "Walden",
   by: "Thoreau",
-  line: "With a little more deliberation in the choice of their pursuits, all men would perhaps become essentially students and observers…",
+  line: "When I wrote the following pages, or rather the bulk of them, I lived alone, in the woods, a mile from any neighbor…",
   size: "m",
   cloth: "paper",
 };

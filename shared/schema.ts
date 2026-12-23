@@ -56,6 +56,8 @@ export const savedItemSchema = z.object({
   lang: z.string().optional(),
   /** The publisher's own one-line description of the page. */
   excerpt: z.string().optional(),
+  /** The text is all there, however short it is. */
+  whole: z.boolean().optional(),
   /** The block the reader was on when they left; the reader offers to return there. */
   lastBlock: z.number().int().min(0).optional(),
 });
