@@ -19,8 +19,9 @@ function Hand({ children }: { children?: ReactNode }) {
 }
 
 const LINK = "info.cern.ch/hypertext/WWW";
-/** The row in the scene is narrow, so the name is the one Claude would shorten it to. */
-const BUG = { ...PICTURE, title: "First case of bug", from: "Uploaded" };
+/** These two scenes have room for a short title and nothing beside it. */
+const TITLE_ONLY = { ...TAB, from: "" };
+const BUG = { ...PICTURE, title: "First case of bug", from: "" };
 
 function Link() {
   return (
@@ -55,7 +56,7 @@ function Button() {
         <i />
         <div className="w-notice">Saved to Orchard</div>
       </div>
-      <Row saved={TAB} />
+      <Row saved={TITLE_ONLY} />
       <Hand />
     </>
   );
@@ -77,18 +78,7 @@ function File() {
   );
 }
 
-/** How long each link is, and how far along it lies. The first is at the bottom. */
-const HEAP: [number, number][] = [
-  [17, 0],
-  [14, 2],
-  [16, 0.5],
-  [12, 3],
-  [15, 1],
-  [13, 2.6],
-  [15.5, 0.4],
-  [11, 3.4],
-  [13.5, 1.6],
-];
+const LINKS = 9;
 
 function Bookmarks() {
   return (
@@ -105,8 +95,8 @@ function Bookmarks() {
       </div>
       <div className="w-count" />
       <div className="w-heap">
-        {HEAP.map(([w, x], i) => (
-          <i key={i} style={{ width: `${w}em`, marginInlineStart: `${x}em`, "--i": i } as CSSProperties} />
+        {Array.from({ length: LINKS }, (_, i) => (
+          <i key={i} style={{ "--i": i } as CSSProperties} />
         ))}
       </div>
       <Hand />

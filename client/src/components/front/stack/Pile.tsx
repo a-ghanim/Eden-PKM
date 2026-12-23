@@ -24,7 +24,7 @@ function wire(a: Pose, b: Pose): string {
   };
   const [x1, y1] = end(l, 1);
   const [x2, y2] = end(r, -1);
-  const top = Math.min(y1, y2) - 30 - Math.abs(x2 - x1) * 0.35;
+  const top = Math.min(y1, y2) - 20 - Math.abs(x2 - x1) * 0.22;
   return `M${x1} ${y1}C${x1} ${top} ${x2} ${top} ${x2} ${y2}`;
 }
 
@@ -80,6 +80,7 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
   const small = useIsMobile();
   const groups = small ? SMALL : WIDE;
   const all = groups.flat();
+  const ties = TIES.filter((pair) => pair.every((saved) => all.includes(saved)));
   const layer = useRef<HTMLDivElement>(null);
   const ground = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
@@ -96,7 +97,7 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
     let later = 0;
     let width = 0;
     const tie = (poses: Pose[]) => {
-      TIES.forEach(([a, b], n) => {
+      ties.forEach(([a, b], n) => {
         const [from, to] = [poses[all.indexOf(a)], poses[all.indexOf(b)]];
         if (from && to) wires.current?.children[n]?.setAttribute("d", wire(from, to));
       });
@@ -161,6 +162,8 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
                 <span>{open.what}</span>
                 {open.tie && <span className="is-claude">{open.tie}</span>}
               </>
+            ) : ties.length > 0 ? (
+              <b className="is-claude">Claude draws the line between two that go together.</b>
             ) : (
               <b>Everything you saved and never opened.</b>
             )}
@@ -184,7 +187,7 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
       </div>
       <div ref={layer} className="pile" data-ready={ready || undefined} aria-hidden="true" data-testid="pile">
         <svg ref={wires} className="wires">
-          {TIES.filter((pair) => pair.every((saved) => all.includes(saved))).map(([a]) => (
+          {ties.map(([a]) => (
             <path key={a.title} />
           ))}
         </svg>

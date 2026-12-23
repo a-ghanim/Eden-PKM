@@ -85,7 +85,7 @@ export function Row({ saved }: { saved: Saved }) {
     <div className="saved-row">
       <Mark />
       <b>{saved.title}</b>
-      <span>{saved.from}</span>
+      {saved.from && <span>{saved.from}</span>}
     </div>
   );
 }

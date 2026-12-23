@@ -281,7 +281,7 @@
   background: var(--ink1);
   color: var(--paper);
   font: 500 1.5em/1 var(--sans);
-  top: calc(5.4em / 1.5);
+  bottom: calc(1em / 1.5);
   right: calc(1em / 1.5);
 }
 .w-window b {
@@ -572,10 +572,9 @@
 .w-heap {
   right: 2.6em;
   bottom: 0;
-  width: 17.4em;
+  width: 15.4em;
   display: flex;
   flex-direction: column-reverse;
-  align-items: flex-start;
 }
 .w-heap i {
   box-sizing: border-box;
