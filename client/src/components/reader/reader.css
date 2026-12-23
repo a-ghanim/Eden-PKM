@@ -1162,3 +1162,28 @@ html:has(.reader-page) [data-testid="panel-reader"] button[type="submit"] {
     transition: none;
   }
 }
+
+/* ---------- a video or a picture at the top of its save ---------- */
+.reader-page .article-head .head-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 28px;
+  border: 0;
+  background: #000;
+}
+.reader-page .article-head .head-player.is-tall {
+  width: min(100%, 340px);
+  aspect-ratio: 9 / 16;
+}
+.reader-page .article-head .head-picture {
+  display: block;
+  margin-top: 28px;
+  outline-offset: 4px;
+}
+.reader-page .article-head .head-picture img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid color-mix(in srgb, var(--ink1) 18%, transparent);
+}

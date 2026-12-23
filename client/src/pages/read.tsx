@@ -17,6 +17,7 @@ import { ReaderHeader } from "@/components/reader/ReaderHeader";
 import { ReaderPanel, type AskPassage, type ConnectedEntry } from "@/components/reader/ReaderPanel";
 import {
   ExtractionFailed,
+  NoText,
   LoadErrorState,
   MinimalBar,
   NotFoundState,
@@ -1096,7 +1097,7 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
               />
             </>
           ) : (
-            <ExtractionFailed item={item} onOpenOriginal={openOriginal} />
+            item.kind && item.kind !== "article" ? <NoText item={item} onOpenOriginal={openOriginal} /> : <ExtractionFailed item={item} onOpenOriginal={openOriginal} />
           )}
         </motion.main>
       </div>

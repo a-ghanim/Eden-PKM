@@ -11,18 +11,11 @@ import {
 } from "@/components/ui/popover";
 import { useEden } from "@/lib/store";
 import { SavedItemCard } from "./SavedItemCard";
+import { KINDS, kindOf } from "@/lib/kinds";
 import type { ItemSummary } from "@shared/schema";
-type IntentType = "read_later" | "reference" | "inspiration" | "tutorial";
-
-const intentLabels: Record<IntentType, string> = {
-  read_later: "Read Later",
-  reference: "Reference",
-  inspiration: "Inspiration",
-  tutorial: "Tutorial",
-};
 
 export function SearchInterface() {
-  const { items, searchQuery, setSearchQuery, selectedIntent, setSelectedIntent, selectedTags, setSelectedTags } = useEden();
+  const { items, searchQuery, setSearchQuery, selectedKind, setSelectedKind, selectedTags, setSelectedTags } = useEden();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
 
@@ -70,9 +63,9 @@ export function SearchInterface() {
       );
     }
 
-    if (selectedIntent) {
+    if (selectedKind) {
       filtered = filtered.filter((item) =>
-        item.tags.some((tag) => tag.toLowerCase().includes(selectedIntent))
+        kindOf(item) === selectedKind
       );
     }
 
@@ -101,7 +94,7 @@ export function SearchInterface() {
     }
 
     return filtered;
-  }, [items, searchQuery, textIds, selectedIntent, selectedTags, dateFilter]);
+  }, [items, searchQuery, textIds, selectedKind, selectedTags, dateFilter]);
 
   const handleTagToggle = (tag: string) => {
     if (selectedTags.includes(tag)) {
@@ -113,13 +106,13 @@ export function SearchInterface() {
 
   const clearFilters = () => {
     setSearchQuery("");
-    setSelectedIntent(null);
+    setSelectedKind(null);
     setSelectedTags([]);
     setDateFilter("all");
   };
 
-  const hasActiveFilters = searchQuery || selectedIntent || selectedTags.length > 0 || dateFilter !== "all";
-  const activeFilterCount = [selectedIntent, ...selectedTags, dateFilter !== "all" ? dateFilter : null].filter(Boolean).length;
+  const hasActiveFilters = searchQuery || selectedKind || selectedTags.length > 0 || dateFilter !== "all";
+  const activeFilterCount = [selectedKind, ...selectedTags, dateFilter !== "all" ? dateFilter : null].filter(Boolean).length;
 
   return (
     <div className="space-y-6">
@@ -185,18 +178,18 @@ export function SearchInterface() {
                 </div>
 
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Intent</h3>
+                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Kind</h3>
                   <div className="flex flex-wrap gap-2">
-                    {(Object.keys(intentLabels) as IntentType[]).map((intent) => (
+                    {KINDS.map(({ kind, label }) => (
                       <Button
-                        key={intent}
-                        aria-pressed={selectedIntent === intent}
-                        variant={selectedIntent === intent ? "default" : "outline"}
+                        key={kind}
+                        aria-pressed={selectedKind === kind}
+                        variant={selectedKind === kind ? "default" : "outline"}
                         size="sm"
-                        onClick={() => setSelectedIntent(selectedIntent === intent ? null : intent)}
+                        onClick={() => setSelectedKind(selectedKind === kind ? null : kind)}
                         className="rounded-lg"
                       >
-                        {intentLabels[intent]}
+                        {label}
                       </Button>
                     ))}
                   </div>
@@ -232,10 +225,10 @@ export function SearchInterface() {
             </PopoverContent>
           </Popover>
 
-          {selectedIntent && (
+          {selectedKind && (
             <span className="tag-pill-muted flex items-center gap-1">
-              {intentLabels[selectedIntent as IntentType]}
-              <button type="button" className="grid h-6 w-6 -my-1 -mr-1.5 place-items-center rounded-full" onClick={() => setSelectedIntent(null)} aria-label="Remove this filter">
+              {KINDS.find((k) => k.kind === selectedKind)?.label}
+              <button type="button" className="grid h-6 w-6 -my-1 -mr-1.5 place-items-center rounded-full" onClick={() => setSelectedKind(null)} aria-label="Remove this filter">
                 <X className="w-3 h-3" />
               </button>
             </span>

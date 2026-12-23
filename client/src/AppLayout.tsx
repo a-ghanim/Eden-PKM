@@ -3,12 +3,9 @@ import { Route, Switch, useLocation } from "wouter";
 import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AppSidebar } from "@/components/AppSidebar";
-import { CaptureModal } from "@/components/CaptureModal";
-import { BatchImportModal } from "@/components/BatchImportModal";
-import { FileUploadModal } from "@/components/FileUploadModal";
+import { SaveModal } from "@/components/SaveModal";
 import { DemoBar } from "@/components/DemoBar";
 import { ChatInterface } from "@/components/ChatInterface";
-import { useEden } from "@/lib/store";
 import { TOP_BAR_CLASS } from "@/lib/layout";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
@@ -48,7 +45,6 @@ export default function AppLayout() {
   useEffect(() => {
     document.title = `${PAGE_TITLES[location] ?? "Page not found"} · Orchard`;
   }, [location]);
-  const { isBatchImporting, setIsBatchImporting, isFileUploading, setIsFileUploading } = useEden();
   const sidebarStyle = {
     "--sidebar-width": "14rem",
     "--sidebar-width-icon": "3rem",
@@ -77,9 +73,7 @@ export default function AppLayout() {
           </main>
         </SidebarInset>
       </div>
-      <CaptureModal />
-      <BatchImportModal open={isBatchImporting} onOpenChange={setIsBatchImporting} />
-      <FileUploadModal open={isFileUploading} onOpenChange={setIsFileUploading} />
+      <SaveModal />
       <ChatInterface />
     </SidebarProvider>
     </MotionConfig>

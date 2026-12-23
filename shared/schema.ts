@@ -22,6 +22,10 @@ export const highlightSchema = z.object({
 
 export type Highlight = z.infer<typeof highlightSchema>;
 
+/** What was saved, when it is not an article: a video or a post on its own site, or a picture kept here. */
+export const kindSchema = z.enum(["article", "video", "post", "image"]);
+export type Kind = z.infer<typeof kindSchema>;
+
 export const savedItemSchema = z.object({
   id: z.string(),
   userId: z.string(),
@@ -33,6 +37,8 @@ export const savedItemSchema = z.object({
       return false;
     }
   }, { message: "Invalid URL" }),
+  /** Missing on saves from before there were kinds: an article. */
+  kind: kindSchema.optional(),
   title: z.string(),
   content: z.string(),
   summary: z.string(),

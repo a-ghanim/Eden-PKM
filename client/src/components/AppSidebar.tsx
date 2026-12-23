@@ -5,14 +5,8 @@ import {
   FolderOpen,
   Network,
   MessageCircle,
-  BookOpen,
-  Clock,
-  Star,
-  Archive,
   Plus,
   Settings,
-  Upload,
-  FileUp,
   Bookmark,
   LogOut,
 } from "lucide-react";
@@ -41,16 +35,9 @@ const mainNavItems = [
   { title: "Bookmarklet", url: "/bookmarklet", icon: Bookmark },
 ];
 
-const filterItems = [
-  { title: "Read Later", icon: BookOpen, intent: "read_later" },
-  { title: "Reference", icon: Archive, intent: "reference" },
-  { title: "Inspiration", icon: Star, intent: "inspiration" },
-  { title: "Tutorials", icon: Clock, intent: "tutorial" },
-];
-
 export function AppSidebar() {
   const [location] = useLocation();
-  const { items, setIsCapturing, setIsBatchImporting, setIsFileUploading, setIsChatOpen, selectedIntent, setSelectedIntent } = useEden();
+  const { items, setIsCapturing, setIsChatOpen } = useEden();
   const { user, logout } = useAuth();
 
   const unreadCount = items.filter((item) => !item.isRead).length;
@@ -74,31 +61,11 @@ export function AppSidebar() {
           <Button
             onClick={() => setIsCapturing(true)}
             className="w-full justify-center gap-2 h-10 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90"
-            data-testid="button-capture"
+            data-testid="button-save-something"
           >
             <Plus className="w-4 h-4" />
-            Capture
+            Save
           </Button>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setIsBatchImporting(true)}
-              className="flex-1 justify-center gap-2 h-9 rounded-xl"
-              data-testid="button-batch-import"
-            >
-              <Upload className="w-4 h-4" />
-              URLs
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setIsFileUploading(true)}
-              className="flex-1 justify-center gap-2 h-9 rounded-xl"
-              data-testid="button-file-upload"
-            >
-              <FileUp className="w-4 h-4" />
-              Files
-            </Button>
-          </div>
         </div>
 
         <SidebarGroup className="mt-4">
@@ -127,33 +94,6 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup className="mt-6">
-          <p className="px-3 text-[11px] font-medium text-muted-foreground uppercase tracking-widest mb-2">
-            Intent
-          </p>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {filterItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    isActive={selectedIntent === item.intent}
-                    aria-pressed={selectedIntent === item.intent}
-                    onClick={() =>
-                      setSelectedIntent(
-                        selectedIntent === item.intent ? null : item.intent
-                      )
-                    }
-                    className="rounded-xl"
-                    data-testid={`button-filter-${item.intent}`}
-                  >
-                    <item.icon className="w-4 h-4" />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter className="p-3 space-y-2">

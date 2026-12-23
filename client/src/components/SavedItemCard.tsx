@@ -1,5 +1,5 @@
 import { useLocation } from "wouter";
-import { ExternalLink, MoreHorizontal, Trash2 } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
 import type { ItemSummary } from "@shared/schema";
 import { minutesForWords, partLang, sourceName } from "@/components/reader/lib";
 import { openReader } from "@/lib/nav";
+import { kindOf } from "@/lib/kinds";
 import { useEden } from "@/lib/store";
 
 function ItemMenu({ item }: { item: ItemSummary }) {
@@ -22,10 +23,12 @@ function ItemMenu({ item }: { item: ItemSummary }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem onClick={() => window.open(item.url, "_blank", "noopener")}>
-          <ExternalLink className="mr-2 h-4 w-4" />
-          Open original
-        </DropdownMenuItem>
+        {!item.url.startsWith("file:") && (
+          <DropdownMenuItem onClick={() => window.open(item.url, "_blank", "noopener")}>
+            <ExternalLink className="mr-2 h-4 w-4" />
+            Open original
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={() => deleteItem(item.id)} className="text-destructive-text focus:text-destructive-text">
           <Trash2 className="mr-2 h-4 w-4" />
           Delete
@@ -38,7 +41,9 @@ function ItemMenu({ item }: { item: ItemSummary }) {
 /** Where the reader is with it: how long it is, how far they got, or that it is done. */
 function standing(item: ItemSummary): string {
   if (item.isRead) return "Read";
-  if (!item.words) return "Link only";
+  if (!item.words) return { article: "Link only", video: "Video", post: "Link only", image: "Picture" }[kindOf(item)];
+  if (item.kind === "post") return "Post";
+  if (item.kind === "image") return "Picture";
   const minutes = minutesForWords(item.words);
   if (item.readingProgress > 2) return `${Math.max(1, Math.round(minutes * (1 - item.readingProgress / 100)))} min left`;
   return `${minutes} min`;
@@ -49,6 +54,9 @@ export function SavedItemCard({ item }: { item: ItemSummary }) {
   const [, setLocation] = useLocation();
   const open = () => openReader(setLocation, item.id);
   const kept = item.highlights.length;
+  const kind = kindOf(item);
+  // A post is what it says, so its words take the title's place.
+  const says = kind === "post" && item.summary ? item.summary : item.title;
   return (
     <article
       className="group flex h-full cursor-pointer flex-col rounded-lg border border-border bg-card p-5 transition-colors hover:border-muted-foreground has-[h3_a:focus-visible]:outline has-[h3_a:focus-visible]:outline-2 has-[h3_a:focus-visible]:outline-offset-2 has-[h3_a:focus-visible]:outline-ring"
@@ -58,21 +66,28 @@ export function SavedItemCard({ item }: { item: ItemSummary }) {
       <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
         <span className="flex min-w-0 items-center gap-2">
           {item.favicon && <img src={item.favicon} alt="" className="h-4 w-4 shrink-0 rounded-sm" onError={(e) => (e.currentTarget.style.display = "none")} />}
-          <bdi className="truncate">{sourceName(item)}</bdi>
+          <bdi className="truncate">{(kind === "post" || kind === "video") && item.byline ? `${item.byline} · ${sourceName(item)}` : sourceName(item)}</bdi>
         </span>
         <ItemMenu item={item} />
       </div>
       {item.imageUrl && (
-        <img
-          src={item.imageUrl}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="mt-4 aspect-[16/9] w-full rounded object-cover"
-          onError={(e) => (e.currentTarget.style.display = "none")}
-        />
+        <div className="relative mt-4 overflow-hidden rounded bg-muted">
+          <img
+            src={item.imageUrl}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className={`aspect-[16/9] w-full object-cover ${kind === "image" ? "object-top" : ""}`}
+            onError={(e) => (e.currentTarget.parentElement!.style.display = "none")}
+          />
+          {kind === "video" && (
+            <span className="absolute bottom-2 left-2 grid h-9 w-9 place-items-center rounded-full bg-black/75 text-white" aria-hidden="true">
+              <Play className="ml-0.5 h-4 w-4 fill-current" />
+            </span>
+          )}
+        </div>
       )}
-      <h3 dir="auto" lang={partLang(item.title)} className="mt-4 font-reader text-[23px] font-medium leading-[1.2] tracking-[-0.01em] text-foreground [overflow-wrap:anywhere] line-clamp-3">
+      <h3 dir="auto" lang={partLang(says)} className={`mt-4 font-reader text-[23px] font-medium leading-[1.2] tracking-[-0.01em] text-foreground [overflow-wrap:anywhere] ${kind === "post" ? "line-clamp-6" : "line-clamp-3"}`}>
         <a
           href={`/read/${item.id}`}
           className="focus:outline-none"
@@ -83,10 +98,10 @@ export function SavedItemCard({ item }: { item: ItemSummary }) {
             open();
           }}
         >
-          {item.title}
+          {says}
         </a>
       </h3>
-      {item.summary && (
+      {item.summary && kind !== "post" && (
         <p dir="auto" lang={partLang(item.summary)} className={`mt-2.5 text-[15px] leading-normal text-muted-foreground ${item.imageUrl ? "line-clamp-2" : "line-clamp-4"}`}>
           {item.summary}
         </p>

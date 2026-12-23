@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { customType, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /** Saved items, one row each. The item itself is kept whole in `data`, as JSON. */
 export const savedItems = sqliteTable(
@@ -45,4 +45,23 @@ export const assistFeedback = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.itemId, table.kind, table.key] }), index("IDX_assist_feedback_item").on(table.userId, table.itemId)]
+);
+
+/** Bytes, as the Durable Object's SQLite takes and gives them. */
+const bytes = customType<{ data: Buffer; driverData: ArrayBuffer }>({
+  dataType: () => "blob",
+  toDriver: (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer,
+  fromDriver: (b) => Buffer.from(b),
+});
+
+/** The picture of a save that is one. Apart from the save, so the library list never carries it. */
+export const pictures = sqliteTable(
+  "pictures",
+  {
+    itemId: text("item_id").primaryKey(),
+    userId: text("user_id").notNull(),
+    type: text("type").notNull(),
+    bytes: bytes("bytes").notNull(),
+  },
+  (table) => [index("IDX_pictures_user").on(table.userId)]
 );
