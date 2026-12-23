@@ -15,7 +15,7 @@
       (function () {
         var kept = null;
         try {
-          kept = localStorage.getItem("orchard-theme");
+          kept = localStorage.getItem("eden-theme");
         } catch (e) {}
         var dark = kept === "dark" || (kept !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.add(dark ? "dark" : "light");

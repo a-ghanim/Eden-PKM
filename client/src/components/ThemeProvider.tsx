@@ -13,7 +13,7 @@ interface ThemeContextType {
 }
 
 // index.html reads the same key and sets the same class before the first paint.
-const KEY = "orchard-theme";
+const KEY = "eden-theme";
 const PAPER = { light: "#f7f6f2", dark: "#191919" };
 const night = () => window.matchMedia("(prefers-color-scheme: dark)");
 
