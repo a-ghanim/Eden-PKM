@@ -1,0 +1,78 @@
+import { useLayoutEffect } from "react";
+import { useLocation } from "wouter";
+import "@/components/reader/reader.css";
+import "@/components/front/front.css";
+import { FrontBar } from "@/components/front/FrontBar";
+import { useTheme } from "@/components/ThemeProvider";
+
+const MAIL = "orchard-reader-support@googlegroups.com";
+
+const PARTS: { title: string; says: string[] }[] = [
+  {
+    title: "What Orchard keeps",
+    says: [
+      "Your email address, and your password in scrambled form. If you continue with Google, Orchard keeps your name, your email address and your Google account number, and nothing else from Google.",
+      "What you save: the text of each article or file, its link, your highlights and questions, Claude’s answers, and where you stopped.",
+    ],
+  },
+  {
+    title: "Who else handles it",
+    says: [
+      "Claude, made by Anthropic, gets the text of what you save, to summarise it and help you read it, and the questions you ask about it.",
+      "Cloudflare runs Orchard and stores its data. Its technical logs can include the address of a page you save.",
+      "The typefaces come from Google Fonts, so your browser asks Google for them. Reading aloud uses your browser’s own voice, and some browsers send the text to their maker to speak it.",
+      "Orchard doesn’t sell your data, show ads or use trackers.",
+    ],
+  },
+  {
+    title: "In your browser",
+    says: ["One cookie keeps you signed in for seven days, and a few settings, like light or dark, stay in your browser. To stop abuse, the network address behind a sign-up or a failed sign-in is kept for about two days."],
+  },
+  {
+    title: "Taking it out, or deleting it",
+    says: ["You can delete any save, and what Claude wrote about it goes too. In Settings you can download everything you saved, or delete it all. To delete your whole account, write to the address below."],
+  },
+];
+
+export default function PrivacyPage() {
+  const { holdTheme } = useTheme();
+  const [, go] = useLocation();
+  useLayoutEffect(() => {
+    holdTheme("light");
+    window.scrollTo(0, 0);
+    document.title = "Privacy · Orchard";
+    return () => {
+      holdTheme(null);
+      document.title = "Orchard: read what you save";
+    };
+  }, [holdTheme]);
+  return (
+    <div className="reader-page front">
+      <FrontBar onHome={() => go("/")} />
+      <main className="privacy">
+        <h1>Privacy</h1>
+        <div>
+          {PARTS.map((part) => (
+            <section key={part.title}>
+              <h2>{part.title}</h2>
+              <div>
+                {part.says.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            </section>
+          ))}
+          <section>
+            <h2>Questions</h2>
+            <div>
+              <p>
+                Orchard is made by Abdou Ghanim. Write to <a href={`mailto:${MAIL}`}>{MAIL}</a>.
+              </p>
+              <p className="privacy-date">Last changed 23 December 2026.</p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}

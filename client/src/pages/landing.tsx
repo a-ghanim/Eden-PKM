@@ -335,7 +335,7 @@ export default function LandingPage({ onSignUp, onSignIn }: LandingPageProps) {
       </main>
       <footer className="front-foot">
         <p>
-          Made by <a href="https://abdou-ghanim.pages.dev">Abdou Ghanim</a>. The code is on <a href="https://github.com/a-ghanim/orchard">GitHub</a>.
+          Made by <a href="https://abdou-ghanim.pages.dev">Abdou Ghanim</a>. The code is on <a href="https://github.com/a-ghanim/orchard">GitHub</a>. <a href="/privacy">Privacy</a>.
         </p>
         <p>
           Text: Plato’s <a href="https://www.gutenberg.org/ebooks/1636">Phaedrus</a>, tr. Jowett.

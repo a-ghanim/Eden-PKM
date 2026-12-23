@@ -31,6 +31,7 @@ function later(load: () => Promise<{ default: ComponentType }>) {
 }
 const AppLayout = later(() => import("./AppLayout"));
 const ReadPage = later(() => import("@/pages/read"));
+const PrivacyPage = later(() => import("@/pages/privacy"));
 
 function Waiting() {
   return (
@@ -127,6 +128,11 @@ function MainRouter() {
   return (
     <Switch>
       <Route path="/landing" component={FrontPage} />
+      <Route path="/privacy">
+        <Suspense fallback={<Waiting />}>
+          <PrivacyPage />
+        </Suspense>
+      </Route>
       <Route>
         <AuthenticatedApp />
       </Route>
