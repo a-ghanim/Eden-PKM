@@ -1,0 +1,282 @@
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { X } from "lucide-react";
+import type { SavedItem } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { ToastAction } from "@/components/ui/toast";
+import { useToast } from "@/hooks/use-toast";
+import { openReader } from "@/lib/nav";
+import { isPicture, shrink } from "@/lib/shrink";
+import { useEden } from "@/lib/store";
+
+const MAX_FILES = 10;
+const MAX_LINKS = 50;
+const ACCEPT = "image/*,.pdf,.html,.htm,.md,.txt";
+const FILE = /\.(pdf|html?|md|txt)$/i;
+
+const linksIn = (text: string) => Array.from(new Set(text.match(/https?:\/\/[^\s<>"]+/g) ?? [])).slice(0, MAX_LINKS);
+const size = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
+
+interface Outcome {
+  name: string;
+  problem?: string;
+}
+type Event =
+  | { type: "start"; total: number }
+  | { type: "item"; item: SavedItem }
+  | { type: "error"; url?: string; message: string }
+  | { type: "complete" | "connections" };
+
+/** Sends something to save and hands back what the server says, one event at a time. */
+async function stream(path: string, body: BodyInit, signal: AbortSignal, onEvent: (event: Event) => void): Promise<void> {
+  const headers = typeof body === "string" ? { "Content-Type": "application/json" } : undefined;
+  const response = await fetch(path, { method: "POST", body, headers, signal, credentials: "include" });
+  if (!response.ok || !response.body) throw new Error("Orchard couldn’t save that. Try again in a minute.");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const parts = (rest + value).split("\n\n");
+    rest = parts.pop() ?? "";
+    for (const part of parts) if (part.startsWith("data: ")) onEvent(JSON.parse(part.slice(6)) as Event);
+  }
+}
+
+/**
+ * The one way in: links to anything, pictures and files, together. It also opens by itself when something is
+ * pasted or dropped anywhere in the library.
+ */
+export function SaveModal() {
+  const { isCapturing: open, setIsCapturing: setOpen } = useEden();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [, go] = useLocation();
+  const [text, setText] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [over, setOver] = useState(false);
+  const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
+  const [problems, setProblems] = useState<Outcome[]>([]);
+  const stop = useRef<AbortController | null>(null);
+
+  const add = (chosen: Iterable<File>) => {
+    const list = Array.from(chosen);
+    const taken = list.filter((f) => isPicture(f) || FILE.test(f.name));
+    setProblems(list.filter((f) => !taken.includes(f)).map((f) => ({ name: f.name, problem: "Orchard can’t read this kind of file." })));
+    setFiles((now) => [...now, ...taken].slice(0, MAX_FILES));
+  };
+
+  // Paste or drop anywhere: the window opens with it already in place.
+  const busy = saving !== null;
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    const paste = (e: globalThis.ClipboardEvent) => {
+      if (open || typing(e.target)) return;
+      const pasted = Array.from(e.clipboardData?.files ?? []);
+      const links = linksIn(e.clipboardData?.getData("text") ?? "");
+      if (!pasted.length && !links.length) return;
+      e.preventDefault();
+      if (pasted.length) add(pasted);
+      else setText(links.join("\n"));
+      setOpen(true);
+    };
+    const holdsFiles = (e: globalThis.DragEvent) => Boolean(e.dataTransfer?.types.includes("Files"));
+    const dragover = (e: globalThis.DragEvent) => holdsFiles(e) && e.preventDefault();
+    const drop = (e: globalThis.DragEvent) => {
+      if (!holdsFiles(e) || e.defaultPrevented || busy) return;
+      e.preventDefault();
+      add(e.dataTransfer!.files);
+      setOpen(true);
+    };
+    window.addEventListener("paste", paste);
+    window.addEventListener("dragover", dragover);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("paste", paste);
+      window.removeEventListener("dragover", dragover);
+      window.removeEventListener("drop", drop);
+    };
+  }, [open, busy, setOpen]);
+
+  const close = () => {
+    stop.current?.abort();
+    stop.current = null;
+    setOpen(false);
+    setText("");
+    setFiles([]);
+    setProblems([]);
+    setSaving(null);
+  };
+
+  // A bare address, typed without its https://, is a link too.
+  const typed = text.trim();
+  const links = linksIn(typed).length ? linksIn(typed) : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(typed) ? [`https://${typed}`] : [];
+  const count = links.length + files.length;
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!count || busy) return;
+    const mine = new AbortController();
+    stop.current = mine;
+    const saved: SavedItem[] = [];
+    const failed: Outcome[] = [];
+    const totals = { links: links.length, files: files.length };
+    const show = () => stop.current === mine && setSaving({ done: saved.length + failed.length, total: totals.links + totals.files });
+    const hear = (part: "links" | "files") => (event: Event) => {
+      if (event.type === "start") totals[part] = event.total;
+      if (event.type === "item") {
+        saved.push(event.item);
+        void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
+      }
+      if (event.type === "error") failed.push({ name: event.url ?? "", problem: event.message });
+      show();
+    };
+    setProblems([]);
+    show();
+    try {
+      if (links.length) await stream("/api/items/batch/stream", JSON.stringify({ urls: links }), mine.signal, hear("links"));
+      if (files.length) {
+        const form = new FormData();
+        for (const file of files) {
+          try {
+            form.append("files", isPicture(file) ? await shrink(file) : file);
+          } catch (error) {
+            totals.files--;
+            failed.push({ name: file.name, problem: (error as Error).message });
+          }
+        }
+        const refused = files.length - totals.files;
+        if (form.has("files")) {
+          await stream("/api/items/upload/stream", form, mine.signal, (event) =>
+            hear("files")(event.type === "start" ? { ...event, total: event.total + refused } : event),
+          );
+        }
+      }
+    } catch (error) {
+      if (mine.signal.aborted) return;
+      failed.push({ name: "", problem: error instanceof TypeError ? "Couldn’t reach Orchard. Check your connection and try again." : (error as Error).message });
+    }
+    if (stop.current !== mine) return;
+    void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
+    if (saved.length) {
+      const [only] = saved;
+      toast({
+        title: saved.length === 1 ? `Saved: ${only.title}` : `${saved.length} saved`,
+        action:
+          saved.length === 1 ? (
+            <ToastAction altText="Open it" onClick={() => openReader(go, only.id)}>
+              Open
+            </ToastAction>
+          ) : undefined,
+      });
+    }
+    if (!failed.length) return close();
+    setSaving(null);
+    setText("");
+    setFiles([]);
+    setProblems(failed);
+  };
+
+  const onPaste = (e: ClipboardEvent) => {
+    if (!e.clipboardData.files.length) return;
+    e.preventDefault();
+    add(e.clipboardData.files);
+  };
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    if (!busy) add(e.dataTransfer.files);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
+      <DialogContent className="gap-5 sm:max-w-lg" onPaste={onPaste}>
+        <DialogHeader>
+          <DialogTitle className="font-reader text-[28px] font-medium tracking-[-0.01em]">Save something</DialogTitle>
+          <DialogDescription>A page, a video, a post, a screenshot, a PDF.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={save} className="space-y-4">
+          <Textarea
+            aria-label="Links"
+            placeholder="Paste a link, or several"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && links.length) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+            disabled={busy}
+            rows={3}
+            className="resize-none text-base"
+            data-testid="input-save-links"
+          />
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={onDrop}
+            className={`block cursor-pointer rounded-md border border-dashed p-5 text-[15px] text-muted-foreground transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${over ? "border-foreground bg-muted" : "border-input hover:border-foreground"}`}
+            data-testid="dropzone-save"
+          >
+            <input
+              type="file"
+              multiple
+              accept={ACCEPT}
+              disabled={busy}
+              onChange={(e) => {
+                add(e.target.files ?? []);
+                e.target.value = "";
+              }}
+              className="sr-only"
+              data-testid="input-save-files"
+            />
+            <span className="font-medium text-foreground">Choose files</span>, or drop or paste them here. Screenshots, PDF, HTML, Markdown, plain text, or your browser’s bookmarks file.
+          </label>
+          {files.length > 0 && (
+            <ul className="max-h-44 space-y-1 overflow-y-auto text-sm">
+              {files.map((file, i) => (
+                <li key={`${file.name}-${i}`} className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                  <span className="shrink-0 text-muted-foreground">{size(file.size)}</span>
+                  <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" disabled={busy} onClick={() => setFiles(files.filter((_, n) => n !== i))} aria-label={`Remove ${file.name}`}>
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {problems.length > 0 && (
+            <ul role="alert" className="max-h-44 space-y-2 overflow-y-auto text-sm text-destructive-text">
+              {problems.map((p, i) => (
+                <li key={i} className="[overflow-wrap:anywhere]">
+                  {p.name && <span className="block font-medium">{p.name}</span>}
+                  {p.problem}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-center justify-between gap-4">
+            <p role="status" className="text-sm text-muted-foreground">
+              {saving && (saving.total > 1 ? `Saving, ${saving.done} of ${saving.total} done` : "Reading it and saving…")}
+            </p>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={close}>
+                {busy ? "Stop" : "Cancel"}
+              </Button>
+              <Button type="submit" disabled={!count || busy} data-testid="button-save">
+                {count > 1 ? `Save ${count}` : "Save"}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

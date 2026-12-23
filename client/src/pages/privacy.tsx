@@ -13,15 +13,16 @@ const PARTS: { title: string; says: string[] }[] = [
     says: [
       "Your email address, and your password in scrambled form. If you continue with Google, Orchard keeps your name, your email address and your Google account number, and nothing else from Google.",
       "If you open the demo, Orchard makes you a library with no name or email on it. The library and all you add to it are deleted within two days, or when you leave the demo.",
-      "What you save: the text of each article or file, its link, your highlights and questions, Claude’s answers, and where you stopped.",
+      "What you save: the text of each article, post or file, the pictures you add, the links, your highlights and questions, Claude’s answers, and where you stopped.",
     ],
   },
   {
     title: "Who else handles it",
     says: [
-      "Claude, made by Anthropic, gets the text of what you save, to summarise it and help you read it, and the questions you ask about it.",
+      "Claude, made by Anthropic, gets the text and the pictures you save, to summarise them and help you read them, and the questions you ask about it.",
       "Cloudflare runs Orchard and stores its data. Its technical logs can include the address of a page you save.",
       "The typefaces come from Google Fonts, so your browser asks Google for them. Reading aloud uses your browser’s own voice, and some browsers send the text to their maker to speak it.",
+      "A saved video plays from its own site, such as YouTube, which then sees that you’re watching. Orchard asks sites like YouTube and X what a link is when you save one.",
       "Orchard doesn’t sell your data, show ads or use trackers.",
     ],
   },
@@ -31,7 +32,7 @@ const PARTS: { title: string; says: string[] }[] = [
   },
   {
     title: "Taking it out, or deleting it",
-    says: ["You can delete any save, and what Claude wrote about it goes too. In Settings you can download everything you saved, or delete it all. To delete your whole account, write to the address below."],
+    says: ["You can delete any save, and what Claude wrote about it goes too. In Settings you can download everything you saved, apart from pictures, or delete it all. To delete your whole account, write to the address below."],
   },
 ];
 

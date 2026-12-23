@@ -1,5 +1,5 @@
-import type { SavedItem, Collection, Concept, InsertSavedItem, InsertCollection, UpdateSavedItem, Block } from "@shared/schema";
-import { assistCache, assistFeedback, savedItems } from "@shared/schema";
+import type { SavedItem, Collection, Concept, InsertSavedItem, InsertCollection, UpdateSavedItem, Block, Kind } from "@shared/schema";
+import { assistCache, assistFeedback, pictures, savedItems } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { and, desc, eq, notInArray } from "drizzle-orm";
 import { db } from "./db";
@@ -21,6 +21,8 @@ export interface EnrichedData {
   siteName?: string;
   lang?: string;
   excerpt?: string;
+  kind?: Kind;
+  whole?: boolean;
 }
 
 /** Builds a new item; shared by every storage. */
@@ -206,6 +208,7 @@ export class DbStorage extends MemStorage {
         .all();
       if (deleted.length === 0) return false;
       // What Claude wrote about it, and what the reader said of that, go with it.
+      tx.delete(pictures).where(eq(pictures.itemId, id)).run();
       tx.delete(assistCache).where(eq(assistCache.itemId, id)).run();
       tx.delete(assistFeedback).where(eq(assistFeedback.itemId, id)).run();
       return true;
@@ -215,6 +218,7 @@ export class DbStorage extends MemStorage {
   async deleteAllItems(userId: string): Promise<void> {
     db.transaction((tx) => {
       tx.delete(savedItems).where(eq(savedItems.userId, userId)).run();
+      tx.delete(pictures).where(eq(pictures.userId, userId)).run();
       tx.delete(assistCache).where(eq(assistCache.userId, userId)).run();
       tx.delete(assistFeedback).where(eq(assistFeedback.userId, userId)).run();
     });
@@ -238,6 +242,7 @@ export const storage = new DbStorage();
 /** An answer that arrived just after its save was deleted, or was left by one deleted before answers went with it. The daily alarm clears them. */
 export function deleteOrphanedAnswers() {
   const kept = db.select({ id: savedItems.id }).from(savedItems);
+  db.delete(pictures).where(notInArray(pictures.itemId, kept)).run();
   db.delete(assistCache).where(notInArray(assistCache.itemId, kept)).run();
   db.delete(assistFeedback).where(notInArray(assistFeedback.itemId, kept)).run();
 }

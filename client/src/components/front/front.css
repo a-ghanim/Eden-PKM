@@ -44,8 +44,6 @@
   height: 72px;
 }
 .front .wordmark {
-  font: 500 24px/44px var(--serif);
-  letter-spacing: -0.01em;
   color: var(--ink1);
 }
 .front-button {

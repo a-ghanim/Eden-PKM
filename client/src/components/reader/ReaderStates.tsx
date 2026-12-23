@@ -187,6 +187,25 @@ export function ExtractionFailed({ item, onOpenOriginal }: { item: SavedItem; on
   );
 }
 
+/** A video, a post or a picture with no words to read: only the way to where it came from. */
+export function NoText({ item, onOpenOriginal }: { item: SavedItem; onOpenOriginal: () => void }) {
+  const from = item.siteName || item.domain;
+  const upload = item.url.startsWith("file:");
+  if (item.kind === "image") {
+    return <p className="py-6 text-muted-foreground">{item.summary || "No words were copied out of this picture."}</p>;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3 py-6">
+      {item.kind === "post" && <p className="basis-full text-muted-foreground">{from} doesn’t show this post to other sites, so Orchard kept only the link.</p>}
+      {!upload && (
+        <Button variant="outline" onClick={onOpenOriginal}>
+          {item.kind === "video" ? `Watch on ${from}` : `Open on ${from}`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Under 250 words of body: the text is shown, with a plain note after it. */
 export function PartialNotice({ onOpenOriginal }: { onOpenOriginal: () => void }) {
   return (

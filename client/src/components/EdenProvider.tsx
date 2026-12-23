@@ -4,7 +4,7 @@ import { EdenContext, type EdenStore } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { deletesVersion, isDeletePending, subscribeDeletes } from "@/components/reader/pendingDelete";
-import type { ItemSummary, SavedItem, Collection, Concept, ChatMessage, UpdateSavedItem } from "@shared/schema";
+import type { ItemSummary, SavedItem, Collection, Concept, ChatMessage, Kind, UpdateSavedItem } from "@shared/schema";
 
 const EMPTY: ItemSummary[] = [];
 
@@ -20,11 +20,9 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   useEffect(() => setChatMessages([]), [user?.id]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedIntent, setSelectedIntent] = useState<string | null>(null);
+  const [selectedKind, setSelectedKind] = useState<Kind | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [isCapturing, setIsCapturing] = useState(false);
-  const [isBatchImporting, setIsBatchImporting] = useState(false);
-  const [isFileUploading, setIsFileUploading] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
   const { data: cached = EMPTY } = useQuery<ItemSummary[]>({
@@ -101,22 +99,18 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
       concepts,
       chatMessages,
       searchQuery,
-      selectedIntent,
+      selectedKind,
       selectedTags,
       isCapturing,
-      isBatchImporting,
-      isFileUploading,
       isChatOpen,
       setItems,
       setCollections,
       setConcepts,
       setChatMessages,
       setSearchQuery,
-      setSelectedIntent,
+      setSelectedKind,
       setSelectedTags,
       setIsCapturing,
-      setIsBatchImporting,
-      setIsFileUploading,
       setIsChatOpen,
       addItem,
       updateItem,
@@ -128,11 +122,9 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
       concepts,
       chatMessages,
       searchQuery,
-      selectedIntent,
+      selectedKind,
       selectedTags,
       isCapturing,
-      isBatchImporting,
-      isFileUploading,
       isChatOpen,
       setItems,
       setCollections,

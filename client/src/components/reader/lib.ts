@@ -90,6 +90,7 @@ export function speechLang(item: Pick<SavedItem, "lang" | "title">): string {
 }
 
 export function sourceName(item: Pick<SavedItem, "siteName" | "domain">): string {
+  if (item.domain === "local") return "Uploaded";
   return item.siteName || item.domain;
 }
 

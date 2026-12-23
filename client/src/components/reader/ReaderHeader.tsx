@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
 import type { SavedItem } from "@shared/schema";
+import { videoOf } from "@shared/video";
 import { partLang, repeatsStart, savedAgo, sourceName } from "./lib";
 
 interface ReaderHeaderProps {
@@ -27,6 +28,7 @@ export function ReaderHeader({ item, rtl, isPhone, minutes, firstParagraph }: Re
   if (minutes) parts.push({ text: minutes, lang: "en" });
   if (!isPhone) parts.push({ text: savedAgo(item.savedAt), lang: "en" });
 
+  const player = item.kind === "video" ? videoOf(item.url) : null;
   const metaText = "meta";
   const showStandfirst = Boolean(item.excerpt) && !repeatsStart(item.excerpt ?? "", firstParagraph);
 
@@ -61,7 +63,27 @@ export function ReaderHeader({ item, rtl, isPhone, minutes, firstParagraph }: Re
         </p>
       )}
 
-      {item.imageUrl && !heroFailed && (
+      {player && (
+        <iframe
+          src={player.src}
+          title={item.title}
+          className={player.tall ? "head-player is-tall" : "head-player"}
+          allow="encrypted-media; fullscreen; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+          allowFullScreen
+          loading="lazy"
+        />
+      )}
+
+      {item.kind === "image" && item.imageUrl && !heroFailed && (
+        <a href={item.imageUrl} target="_blank" rel="noopener noreferrer" className="head-picture">
+          <img src={item.imageUrl} alt={item.summary || item.title} onError={() => setHeroFailed(true)} />
+          <span className="sr-only">Open the picture at full size</span>
+        </a>
+      )}
+
+      {item.imageUrl && !heroFailed && !player && item.kind !== "image" && (
         <img
           src={item.imageUrl}
           alt=""

@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { and, eq, lt } from "drizzle-orm";
 import type { AssistGloss, AssistNote, PlainPart } from "@shared/assist";
-import { assistCache, assistFeedback, savedItems, users, type Block, type SavedItem } from "@shared/schema";
+import { assistCache, assistFeedback, pictures, savedItems, users, type Block, type SavedItem } from "@shared/schema";
 import { validateAssists } from "../assist";
 import { db } from "../db";
 import { addSample } from "../sample";
@@ -22,7 +22,7 @@ interface Piece {
 
 const CREATING = "we are ourselves creating our own successors";
 
-const PIECES: Record<"machines" | "noteG" | "firstPage", Piece> = {
+const PIECES: Record<"machines" | "bug" | "engelbart" | "firstPost" | "noteG" | "firstPage", Piece> = {
   machines: {
     about: {
       url: "https://www.gutenberg.org/ebooks/6173",
@@ -64,6 +64,57 @@ const PIECES: Record<"machines" | "noteG" | "firstPage", Piece> = {
         { text: "Neither side can do without the other, and for now they need us even to have offspring.", source: "Each race is dependent upon the other for innumerable benefits" },
       ],
     },
+  },
+  bug: {
+    about: {
+      kind: "image",
+      url: "https://commons.wikimedia.org/wiki/File:First_Computer_Bug,_1947.jpg",
+      title: "First actual case of bug being found",
+      siteName: "Wikimedia Commons",
+      domain: "commons.wikimedia.org",
+      imageUrl: "/demo/first-bug.jpg",
+      summary: "The logbook of the Harvard Mark II, 9 September 1947, with the moth that stopped it taped to the page.",
+      tags: ["Machines"],
+      concepts: ["Debugging", "Machines"],
+      whole: true,
+    },
+    blocks: [
+      { type: "p", text: "1545. Relay #70 Panel F (moth) in relay." },
+      { type: "p", text: "First actual case of bug being found." },
+      { type: "p", text: "1630 arctangent started. 1700 closed down." },
+    ],
+    glosses: [{ block: 0, word: "relay", label: "switch", meaning: "A switch worked by electricity. Here: one of the thousands that did the machine’s arithmetic." }],
+  },
+  engelbart: {
+    about: {
+      kind: "video",
+      url: "https://www.youtube.com/watch?v=yJDv-zdhzMY",
+      title: "The Mother of All Demos, presented by Douglas Engelbart (1968)",
+      byline: "Marcel",
+      siteName: "YouTube",
+      domain: "youtube.com",
+      imageUrl: "https://i.ytimg.com/vi/yJDv-zdhzMY/hqdefault.jpg",
+      summary: "",
+      tags: ["The web"],
+      concepts: ["Augmentation", "Hypertext"],
+      whole: true,
+    },
+    blocks: [],
+  },
+  firstPost: {
+    about: {
+      kind: "post",
+      url: "https://x.com/jack/status/20",
+      title: "jack on X",
+      byline: "jack",
+      siteName: "X",
+      domain: "x.com",
+      summary: "just setting up my twttr",
+      tags: ["The web"],
+      concepts: ["The web"],
+      whole: true,
+    },
+    blocks: [{ type: "p", text: "just setting up my twttr" }],
   },
   noteG: {
     about: {
@@ -141,7 +192,18 @@ export function addDemo(userId: string): void {
       summary: "A god offers writing as a cure for forgetting. A king says it will do the opposite.",
     });
     const noteG = add(userId, { ...PIECES.noteG, about: { ...PIECES.noteG.about, savedAt: now - 5 * DAY } });
-    add(userId, { ...PIECES.firstPage, about: { ...PIECES.firstPage.about, savedAt: now - 2 * DAY } });
+    const firstPage = add(userId, { ...PIECES.firstPage, about: { ...PIECES.firstPage.about, savedAt: now - 4 * DAY } });
+    add(userId, { ...PIECES.firstPost, about: { ...PIECES.firstPost.about, savedAt: now - 3 * DAY } });
+    add(userId, {
+      ...PIECES.engelbart,
+      about: {
+        ...PIECES.engelbart.about,
+        savedAt: now - 2 * DAY,
+        connections: [firstPage],
+        connectionReasons: { [firstPage]: "Engelbart shows links between documents working, two decades before the web." },
+      },
+    });
+    add(userId, { ...PIECES.bug, about: { ...PIECES.bug.about, savedAt: now - DAY } });
     add(userId, {
       ...PIECES.machines,
       about: {
@@ -166,6 +228,7 @@ export function deleteGuest(userId: string): void {
     const gone = tx.delete(users).where(and(eq(users.id, userId), eq(users.guest, true))).returning({ id: users.id }).all();
     if (!gone.length) return;
     tx.delete(savedItems).where(eq(savedItems.userId, userId)).run();
+    tx.delete(pictures).where(eq(pictures.userId, userId)).run();
     tx.delete(assistCache).where(eq(assistCache.userId, userId)).run();
     tx.delete(assistFeedback).where(eq(assistFeedback.userId, userId)).run();
   });

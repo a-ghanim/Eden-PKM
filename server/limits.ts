@@ -14,7 +14,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export type AiKind = "ask" | "chat" | "analyze" | "connect" | "assist" | "plain" | "recap";
-type Kind = AiKind | "feedback" | "register" | "login_fail" | "guest" | "guest_ai";
+type Kind = AiKind | "feedback" | "register" | "login_fail" | "guest" | "guest_ai" | "picture" | "guest_picture";
 
 const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   ask: { max: 30, windowMs: HOUR },
@@ -34,6 +34,9 @@ const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   guest: { max: 100, windowMs: HOUR },
   // Claude calls all demo visitors share in a day, so opening another demo never opens another budget.
   guest_ai: { max: 100, windowMs: DAY },
+  // Pictures kept in a day: each reader's own, and all demo visitors' together.
+  picture: { max: 100, windowMs: DAY },
+  guest_picture: { max: 200, windowMs: DAY },
   login_fail: { max: 10, windowMs: 15 * MINUTE },
 };
 
@@ -73,6 +76,10 @@ export function atLimit(kind: Kind, subject: string): boolean {
   return used(kind, subject) >= LIMITS[kind].max;
 }
 
+export function isGuest(userId: string): boolean {
+  return db.select({ guest: users.guest }).from(users).where(eq(users.id, userId)).get()?.guest ?? false;
+}
+
 /** Count one Claude call for this reader, if both their budget and the site's daily cap allow it. */
 export function spendAi(kind: AiKind, userId: string): boolean {
   try {
@@ -82,7 +89,7 @@ export function spendAi(kind: AiKind, userId: string): boolean {
       .where(and(inArray(usageEvents.kind, AI_KINDS), gt(usageEvents.at, Date.now() - DAY)))
       .get();
     if ((site?.n ?? 0) >= AI_DAILY_CAP) return false;
-    const guest = db.select({ guest: users.guest }).from(users).where(eq(users.id, userId)).get()?.guest;
+    const guest = isGuest(userId);
     if (guest && atLimit("guest_ai", "all")) return false;
     if (!take(kind, userId)) return false;
     if (guest) record("guest_ai", "all");
