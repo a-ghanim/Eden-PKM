@@ -40,6 +40,17 @@ for (const file of files(src)) {
     }
   });
 }
+// A name that nothing defines draws nothing, and says nothing about it.
+const everything = files(src).map((file) => [relative(root, file), readFileSync(file, "utf8")]);
+const whole = everything.map(([, text]) => text).join("\n");
+for (const [name, text] of everything) {
+  for (const token of new Set([...text.matchAll(/var\((--[\w-]+)\)/g)].map((found) => found[1]))) {
+    if (/^--(?:radix|tw)-/.test(token) || new RegExp(`["'\\[]?${token}["'\\]]*\\s*[:,]`).test(whole.replaceAll(`var(${token})`, ""))) continue;
+    broken++;
+    console.error(`${name}  undefined: ${token} is used here and set nowhere`);
+  }
+}
+
 // The tokens themselves: every ink is readable on every ground, in both themes (WCAG AA).
 const css = readFileSync(join(root, TOKENS), "utf8");
 const block = (start) => Object.fromEntries([...css.slice(css.indexOf(start)).split("}")[0].matchAll(/--([\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2]]));

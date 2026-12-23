@@ -3,6 +3,16 @@
  * speaks in grey sans. The colours and type are index.css's, the reasons are in DESIGN.md.
  */
 
+/* The measure of the reading column and its margin. */
+html:has(.reader-page) {
+  --fs: 21px;
+  --lead: 1.85;
+  --lh: calc(var(--fs) * var(--lead));
+  --col: 620px;
+  --gutter: 48px;
+  --lane: 240px;
+}
+
 .reader-page {
   background: var(--paper);
   color: var(--ink1);

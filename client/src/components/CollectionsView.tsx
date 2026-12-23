@@ -53,7 +53,7 @@ export function CollectionsView() {
             </h2>
             <p className="mt-1 text-[15px] text-quiet">{shelf.items.length === 1 ? "1 save" : `${shelf.items.length} saves`}</p>
           </div>
-          <ul>
+          <ul className="min-w-0">
             {shelf.items.slice(0, SHOWN).map((item) => (
               <li key={item.id}>
                 <button

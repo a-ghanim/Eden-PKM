@@ -113,7 +113,7 @@ export function SearchInterface() {
       <div className="flex items-end gap-4 border-b border-foreground">
         <input
           type="search"
-          placeholder="A word, a name, a line you remember"
+          placeholder="A word or a name"
           aria-label="Search your library"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}

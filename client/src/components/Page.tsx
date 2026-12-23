@@ -11,7 +11,7 @@ interface PageProps {
 /** Every page inside Orchard: its name the way the front page writes a name, one line about it, and the same margins. */
 export function Page({ title, note, actions, children }: PageProps) {
   return (
-    <div className="mx-auto w-full max-w-[1720px] px-5 pb-24 pt-10 md:px-[clamp(32px,4vw,88px)] md:pt-14">
+    <div className="w-full px-5 pb-24 pt-10 md:px-[clamp(32px,4vw,88px)] md:pt-14">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
         <div>
           <h1 className="title">{title}</h1>
