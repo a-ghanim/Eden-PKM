@@ -215,7 +215,7 @@ export const ReaderTopBar = forwardRef<HTMLElement, ReaderTopBarProps>(function 
             <DropdownMenuSeparator className="my-2" />
             <DropdownMenuItem
               onSelect={onDelete}
-              className={`${touch} text-destructive-text focus:text-destructive-text`}
+              className={`${touch} text-danger focus:text-danger`}
               data-testid="menu-item-delete-save"
             >
               {STRINGS.deleteSave}

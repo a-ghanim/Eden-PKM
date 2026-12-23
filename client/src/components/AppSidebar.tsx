@@ -1,147 +1,95 @@
-import { useLocation, Link } from "wouter";
-import {
-  Home,
-  Search,
-  FolderOpen,
-  Network,
-  MessageCircle,
-  Plus,
-  Settings,
-  Bookmark,
-  LogOut,
-} from "lucide-react";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarFooter,
-  SidebarRail,
-} from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useEden } from "@/lib/store";
+import { useEffect } from "react";
+import { Link, useLocation } from "wouter";
+import { Sidebar, useSidebar } from "@/components/ui/sidebar";
+import { SavePocket } from "@/components/save/SavePocket";
 import { useAuth } from "@/hooks/use-auth";
+import { useEden } from "@/lib/store";
 
-const mainNavItems = [
-  { title: "Home", url: "/", icon: Home },
-  { title: "Search", url: "/search", icon: Search },
-  { title: "Collections", url: "/collections", icon: FolderOpen },
-  { title: "Graph", url: "/graph", icon: Network },
-  { title: "Bookmarklet", url: "/bookmarklet", icon: Bookmark },
+const PLACES = [
+  { title: "Library", url: "/" },
+  { title: "Search", url: "/search" },
+  { title: "Collections", url: "/collections" },
+  { title: "Graph", url: "/graph" },
+];
+const REST = [
+  { title: "Save from any page", url: "/bookmarklet" },
+  { title: "Settings", url: "/settings" },
 ];
 
+const row = "group flex min-h-11 w-full items-center justify-between text-start";
+const word = "underline decoration-transparent decoration-1 underline-offset-[6px] transition-colors group-hover:decoration-current group-aria-[current=page]:decoration-current group-aria-[current=page]:decoration-2";
+
+function Place({ title, url, count }: { title: string; url: string; count?: number }) {
+  const [location] = useLocation();
+  const here = location === url;
+  return (
+    <li>
+      <Link href={url} aria-current={here ? "page" : undefined} className={row} data-testid={`link-nav-${title.toLowerCase().replace(/ /g, "-")}`}>
+        <span className={word}>{title}</span>
+        {Boolean(count) && (
+          <span className="text-[14px] text-quiet">
+            {count}
+            <span className="sr-only"> to read</span>
+          </span>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+/** The way around, in words, like the front page. The one big thing in it is the pocket. */
 export function AppSidebar() {
   const [location] = useLocation();
-  const { items, setIsCapturing, setIsChatOpen } = useEden();
+  const { items, setIsChatOpen } = useEden();
   const { user, logout } = useAuth();
-
-  const unreadCount = items.filter((item) => !item.isRead).length;
-
-  const userInitials = user 
-    ? `${user.firstName?.charAt(0) || ''}${user.lastName?.charAt(0) || ''}`.toUpperCase() || user.email?.charAt(0).toUpperCase() || 'U'
-    : 'U';
+  const { setOpenMobile } = useSidebar();
+  useEffect(() => setOpenMobile(false), [location, setOpenMobile]);
 
   return (
-    <Sidebar className="border-r border-sidebar-border/50">
-      <SidebarHeader className="p-4 pb-2">
-        <Link href="/">
-          <span className="wordmark cursor-pointer hover:opacity-80 transition-opacity">
-            Orchard
-          </span>
+    <Sidebar className="border-rule">
+      <div className="flex min-h-[57px] items-center px-6">
+        <Link href="/" className="wordmark">
+          Orchard
         </Link>
-      </SidebarHeader>
-
-      <SidebarContent className="px-2">
-        <div className="p-2 space-y-2">
-          <Button
-            onClick={() => setIsCapturing(true)}
-            className="w-full justify-center gap-2 h-10 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90"
-            data-testid="button-save-something"
-          >
-            <Plus className="w-4 h-4" />
-            Save
-          </Button>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-10 overflow-y-auto px-6 pb-6 pt-4">
+        <SavePocket onOpen={() => setOpenMobile(false)} />
+        <ul className="text-[19px] font-medium">
+          {PLACES.map((place) => (
+            <Place key={place.url} {...place} count={place.url === "/" ? items.filter((item) => !item.isRead).length : undefined} />
+          ))}
+          <li>
+            <button
+              type="button"
+              className={row}
+              onClick={() => {
+                setOpenMobile(false);
+                setIsChatOpen(true);
+              }}
+              data-testid="button-open-chat"
+            >
+              <span className={word}>Ask</span>
+            </button>
+          </li>
+        </ul>
+        <div className="mt-auto text-[15px]">
+          <ul>
+            {REST.map((place) => (
+              <Place key={place.url} {...place} />
+            ))}
+            <li>
+              <button type="button" className={row} onClick={() => logout()} data-testid="button-logout">
+                <span className={word}>{user?.guest ? "Leave the demo" : "Sign out"}</span>
+              </button>
+            </li>
+          </ul>
+          {user && !user.guest && (
+            <p className="mt-3 truncate border-t border-rule pt-4 text-[14px] text-quiet" data-testid="text-user-name">
+              {user.email || user.firstName}
+            </p>
+          )}
         </div>
-
-        <SidebarGroup className="mt-4">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {mainNavItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location === item.url}
-                    className="rounded-xl"
-                  >
-                    <Link href={item.url} aria-current={location === item.url ? "page" : undefined} data-testid={`link-nav-${item.title.toLowerCase()}`}>
-                      <item.icon className="w-4 h-4" />
-                      <span className="font-medium">{item.title}</span>
-                      {item.title === "Home" && unreadCount > 0 && (
-                        <span className="ml-auto text-xs text-muted-foreground">
-                          {unreadCount}<span className="sr-only"> unread</span>
-                        </span>
-                      )}
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-      </SidebarContent>
-
-      <SidebarFooter className="p-3 space-y-2">
-        {user && !user.guest && (
-          <div className="flex items-center gap-3 px-3 py-2" data-testid="container-user-profile">
-            <Avatar className="h-8 w-8">
-              <AvatarImage src={user.profileImageUrl || undefined} alt={user.firstName || 'User'} />
-              <AvatarFallback className="text-xs bg-accent text-accent-foreground">
-                {userInitials}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col min-w-0">
-              <span className="text-sm font-medium truncate" data-testid="text-user-name">
-                {user.firstName || user.email?.split('@')[0] || 'User'}
-              </span>
-              {user.email && (
-                <span className="text-xs text-muted-foreground truncate" data-testid="text-user-email">
-                  {user.email}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-        <SidebarMenuButton
-          onClick={() => setIsChatOpen(true)}
-          className="rounded-xl justify-start"
-          data-testid="button-open-chat"
-        >
-          <MessageCircle className="w-4 h-4" />
-          <span>Ask Orchard</span>
-        </SidebarMenuButton>
-        <SidebarMenuButton asChild className="rounded-xl">
-          <Link href="/settings" data-testid="link-settings">
-            <Settings className="w-4 h-4" />
-            <span>Settings</span>
-          </Link>
-        </SidebarMenuButton>
-        <SidebarMenuButton
-          onClick={() => logout()}
-          className="rounded-xl"
-          data-testid="button-logout"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>{user?.guest ? "Leave the demo" : "Log out"}</span>
-        </SidebarMenuButton>
-      </SidebarFooter>
-
-      <SidebarRail />
+      </div>
     </Sidebar>
   );
 }

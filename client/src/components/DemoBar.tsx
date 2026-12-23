@@ -6,11 +6,11 @@ export function DemoBar() {
   const { user } = useAuth();
   if (!user?.guest) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-border px-4 py-2.5 text-sm md:px-8" data-testid="demo-bar">
-      <p className="text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-rule px-5 py-2 text-[15px] md:px-[clamp(32px,4vw,88px)]" data-testid="demo-bar">
+      <p className="text-quiet">
         <span className="font-medium text-foreground">This is a demo.</span> Try anything. It’s deleted within two days.
       </p>
-      <Link href="/sign-up" className="font-medium text-foreground underline underline-offset-4" data-testid="link-demo-keep">
+      <Link href="/sign-up" className="link inline-flex min-h-9 items-center" data-testid="link-demo-keep">
         Create an account to keep it
       </Link>
     </div>

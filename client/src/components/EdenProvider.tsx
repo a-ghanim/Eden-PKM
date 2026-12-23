@@ -25,7 +25,7 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
   const [isCapturing, setIsCapturing] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
-  const { data: cached = EMPTY } = useQuery<ItemSummary[]>({
+  const { data: cached = EMPTY, isSuccess: itemsLoaded } = useQuery<ItemSummary[]>({
     queryKey: ["/api/items"],
     staleTime: 0,
     enabled,
@@ -95,6 +95,7 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
   const store: EdenStore = useMemo(
     () => ({
       items,
+      itemsLoaded,
       collections,
       concepts,
       chatMessages,
@@ -118,6 +119,7 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       items,
+      itemsLoaded,
       collections,
       concepts,
       chatMessages,

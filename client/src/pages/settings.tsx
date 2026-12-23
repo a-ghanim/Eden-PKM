@@ -1,8 +1,8 @@
-import { motion } from "framer-motion";
-import { Monitor, Moon, Sun, Trash2, Download, Upload } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ReactNode } from "react";
+import { Link } from "wouter";
+import { Monitor, Moon, Sun } from "lucide-react";
+import { Page } from "@/components/Page";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { useTheme, type Choice } from "@/components/ThemeProvider";
 import { useEden } from "@/lib/store";
 import { useToast } from "@/hooks/use-toast";
@@ -34,8 +34,7 @@ export default function SettingsPage() {
       a.click();
       URL.revokeObjectURL(url);
       toast({
-        title: "Exported successfully",
-        description: `${everything.length} items exported to JSON file.`,
+        title: `Downloaded ${everything.length} saves.`,
       });
     } catch {
       toast({ variant: "destructive", title: "Couldn't export your saves.", description: "Try again in a moment." });
@@ -55,29 +54,14 @@ export default function SettingsPage() {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-6 max-w-2xl"
-    >
-      <div>
-        <h1 className="font-serif text-display-xs mb-2">Settings</h1>
-        <p className="text-muted-foreground">
-          Customize your Orchard experience
-        </p>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Appearance</CardTitle>
-          <CardDescription>Customize how Orchard looks</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
+    <Page title="Settings">
+      <div className="border-t border-rule-strong">
+        <Part title="Look" note="Auto follows your computer or phone.">
+          <div role="radiogroup" aria-label="Look" className="flex flex-wrap gap-3">
             {LOOKS.map(({ value, label, Icon }) => (
               <label
                 key={value}
-                className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${choice === value ? "border-foreground bg-muted" : "border-input text-muted-foreground hover:text-foreground"}`}
+                className="flex min-h-11 cursor-pointer items-center gap-2 border border-field px-4 text-[15px] font-medium transition-colors hover:border-foreground has-[:checked]:border-foreground has-[:checked]:bg-foreground has-[:checked]:text-background has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[3px] has-[:focus-visible]:outline-foreground"
               >
                 <input type="radio" name="theme" value={value} checked={choice === value} onChange={() => setChoice(value)} className="sr-only" data-testid={`radio-theme-${value}`} />
                 <Icon className="h-4 w-4" aria-hidden="true" />
@@ -85,67 +69,35 @@ export default function SettingsPage() {
               </label>
             ))}
           </div>
-          <p className="text-sm text-muted-foreground">Auto follows your computer or phone.</p>
-        </CardContent>
-      </Card>
+        </Part>
+        <Part title="Take it with you" note={`One file with everything you saved, ${items.length} so far, apart from pictures.`}>
+          <Button variant="outline" onClick={handleExport} data-testid="button-export">
+            Download everything
+          </Button>
+        </Part>
+        <Part title="Start over" note="Deletes everything you saved, and what Claude wrote about it. It can’t be undone.">
+          <Button variant="destructive" onClick={handleClearAll} disabled={!items.length} data-testid="button-clear-all">
+            Delete everything
+          </Button>
+        </Part>
+        <Part title="Privacy" note="What Orchard keeps, and who sees it.">
+          <Link href="/privacy" className="link inline-flex min-h-11 items-center">
+            Read it
+          </Link>
+        </Part>
+      </div>
+    </Page>
+  );
+}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Data Management</CardTitle>
-          <CardDescription>Export or manage your saved content</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Download className="w-5 h-5 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Export Data</p>
-                <p className="text-sm text-muted-foreground">
-                  Download all {items.length} saved items as JSON
-                </p>
-              </div>
-            </div>
-            <Button variant="outline" onClick={handleExport} data-testid="button-export">
-              Export
-            </Button>
-          </div>
-
-          <Separator />
-
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Trash2 className="w-5 h-5 text-destructive-text" />
-              <div>
-                <p className="font-medium text-destructive-text">Clear All Data</p>
-                <p className="text-sm text-muted-foreground">
-                  Permanently delete all saved content
-                </p>
-              </div>
-            </div>
-            <Button variant="destructive" onClick={handleClearAll} data-testid="button-clear-all">
-              Clear All
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>About Orchard</CardTitle>
-          <CardDescription>Your intelligent second brain</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2 text-sm">
-            <p className="text-muted-foreground">
-              Orchard is a personal knowledge management system that uses AI to automatically
-              organize, connect, and surface your saved content when you need it most.
-            </p>
-            <p className="text-muted-foreground">
-              Built with love for people drowning in tabs and bookmarks.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+function Part({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  return (
+    <section className="grid items-start gap-x-12 gap-y-4 border-b border-rule py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div>
+        <h2 className="subtitle">{title}</h2>
+        <p className="mt-1.5 max-w-[30em] text-[16px] text-quiet">{note}</p>
+      </div>
+      <div>{children}</div>
+    </section>
   );
 }

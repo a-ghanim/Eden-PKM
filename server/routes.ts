@@ -47,9 +47,9 @@ function openStream(res: Response): (event: object) => void {
   return (event) => void res.write(`data: ${JSON.stringify(event)}\n\n`);
 }
 
-async function chatWithAI(userId: string, message: string, items: { id: string; title: string; summary: string; tags: string[]; concepts: string[]; url: string }[]): Promise<string> {
+async function chatWithAI(userId: string, message: string, items: { id: string; title: string; summary: string; tags: string[]; concepts: string[]; url: string }[]): Promise<{ response: string } | { notice: string }> {
   if (!spendAi("chat", userId)) {
-    return "You've reached the limit for now. Try again later.";
+    return { notice: "That’s all the questions for now. Try again later." };
   }
   try {
     const itemContext = items.slice(0, 20).map((item) => 
@@ -64,22 +64,23 @@ async function chatWithAI(userId: string, message: string, items: { id: string; 
       messages: [
         {
           role: "user",
-          content: `You are Orchard, an intelligent personal knowledge management assistant. You help users navigate their saved content, find connections, and get insights.
+          content: `You answer questions in Orchard, a read-later app, about what its reader has saved.
 
-The user has saved these items:
-${itemContext || "No items saved yet."}
+The reader has saved these:
+${itemContext || "Nothing yet."}
 
-User question: ${message}
+The reader asks: ${message}
 
-Provide a helpful, conversational response. If referring to specific saved items, mention them by title. Be concise but thorough.`,
+Answer in a few plain sentences, without Markdown. Name a save by its title.`,
         },
       ],
     });
 
-    return textOf(aiMessage) || "I couldn't process that request.";
+    const response = textOf(aiMessage);
+    return response ? { response } : { notice: "Claude had no answer to that. Try asking it another way." };
   } catch (error) {
     console.error("Chat failed:", error);
-    return "I'm having trouble connecting right now. Please try again in a moment.";
+    return { notice: "Claude can’t be reached right now. Try again in a moment." };
   }
 }
 
@@ -149,20 +150,20 @@ export async function registerRoutes(app: Express): Promise<void> {
       res.setHeader("Content-Type", "application/javascript");
 
       if (!token) {
-        res.send(`${callback}(${JSON.stringify({ success: false, error: "API token required. Get your token from Settings." })})`);
+        res.send(`${callback}(${JSON.stringify({ success: false, error: "This button has stopped working. Add it again from Orchard." })})`);
         return;
       }
 
       const user = await authStorage.getUserByApiToken(token);
       if (!user) {
-        res.send(`${callback}(${JSON.stringify({ success: false, error: "Invalid API token" })})`);
+        res.send(`${callback}(${JSON.stringify({ success: false, error: "This button has stopped working. Add it again from Orchard." })})`);
         return;
       }
 
       const userId = user.id;
       
       if (!url || !url.startsWith("http")) {
-        res.send(`${callback}(${JSON.stringify({ success: false, error: "Invalid URL" })})`);
+        res.send(`${callback}(${JSON.stringify({ success: false, error: "This page can’t be saved." })})`);
         return;
       }
 
@@ -262,8 +263,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       const { message, items } = parseResult.data;
       const userId = (req as any).user.id as string;
-      const response = await chatWithAI(userId, message, items || []);
-      res.json({ response });
+      res.json(await chatWithAI(userId, message, items || []));
     } catch (error) {
       console.error("Chat error:", error);
       res.status(500).json({ error: "Chat failed" });

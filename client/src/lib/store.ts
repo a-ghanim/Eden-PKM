@@ -4,6 +4,8 @@ import type { ItemSummary, SavedItem, Collection, Concept, ChatMessage, Kind, Up
 export interface EdenStore {
   /** The library list: every save without its text (see `ItemSummary`). */
   items: ItemSummary[];
+  /** The list has arrived, so an empty one means nothing is saved. */
+  itemsLoaded: boolean;
   collections: Collection[];
   concepts: Concept[];
   chatMessages: ChatMessage[];

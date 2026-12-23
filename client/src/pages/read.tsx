@@ -1111,7 +1111,7 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
               exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: "100%" }}
               transition={reduceMotion ? { duration: 0 } : { type: "spring", damping: 25, stiffness: 200 }}
               style={{ width: PANEL_WIDTH }}
-              className="fixed right-0 bottom-0 top-[var(--reader-bar-h)] z-10 glass border-l border-border/30 flex flex-col"
+              className="fixed right-0 bottom-0 top-[var(--reader-bar-h)] z-10 bg-background border-l border-rule flex flex-col"
               aria-label={STRINGS.panelName}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
@@ -1134,7 +1134,7 @@ function ReaderViewInner({ item, isPhone, afterRecap }: ReaderViewProps & { afte
           <SheetContent
             side="bottom"
             // One height for every tab and every state, so the tab bar never moves under the thumb.
-            className="h-[50dvh] p-0 rounded-t-2xl"
+            className="h-[50dvh] p-0"
             onInteractOutside={(event) => event.preventDefault()}
             data-testid="sheet-reader"
           >

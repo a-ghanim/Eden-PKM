@@ -7,13 +7,16 @@ import { readPage, type Found } from "./page";
 import { keepPicture, MAX_PICTURE_BYTES, pictureType, readPicture, type Reading } from "./pictures";
 import { storage } from "./storage";
 
+/** When Claude could not be asked. Nothing is said in its place. */
+const NOTHING_WRITTEN = { summary: "", tags: [], concepts: [] };
+
 async function analyzeContentWithAI(userId: string, content: string, title: string): Promise<{
   summary: string;
   tags: string[];
   concepts: string[];
 }> {
   if (!spendAi("analyze", userId)) {
-    return { summary: "Saved. Summaries are paused for now.", tags: ["Uncategorized"], concepts: [] };
+    return NOTHING_WRITTEN;
   }
   try {
     const message = await ai().beta.messages.create({
@@ -38,18 +41,10 @@ JSON only: {"summary":"2 sentences max","tags":["3-5 topic tags"],"concepts":["3
       return JSON.parse(jsonMatch[0]);
     }
     
-    return {
-      summary: "Content saved for later reading.",
-      tags: ["Uncategorized"],
-      concepts: [],
-    };
+    return NOTHING_WRITTEN;
   } catch (error) {
     console.error("AI analysis failed:", error);
-    return {
-      summary: "Content captured successfully. AI analysis unavailable.",
-      tags: ["Uncategorized"],
-      concepts: [],
-    };
+    return NOTHING_WRITTEN;
   }
 }
 

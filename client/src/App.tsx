@@ -9,7 +9,6 @@ import { EdenProvider } from "@/components/EdenProvider";
 import { useAuth } from "@/hooks/use-auth";
 import LandingPage from "@/pages/landing";
 import AuthPage, { type AuthMode } from "@/pages/auth";
-import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType } from "react";
 
 /** A part that loads when it is needed. If a new version went up while the page was open, its old file is gone: load the page again, once. */
@@ -36,8 +35,9 @@ const DemoPage = later(() => import("@/pages/demo"));
 
 function Waiting() {
   return (
-    <div className="flex items-center justify-center h-screen bg-background">
-      <Loader2 className="h-8 w-8 animate-spin text-accent" data-testid="loading-spinner" />
+    <div className="px-6 py-3" role="status" data-testid="loading">
+      <span className="wordmark motion-safe:animate-pulse">Orchard</span>
+      <span className="sr-only">Loading</span>
     </div>
   );
 }

@@ -18,7 +18,7 @@ export async function shrink(file: File): Promise<File> {
       canvas.width = Math.round(image.width * scale);
       canvas.height = Math.round(image.height * scale);
       const pen = canvas.getContext("2d")!;
-      pen.fillStyle = "#fff";
+      pen.fillStyle = "#fff"; // look: colour what is behind a see-through picture
       pen.fillRect(0, 0, canvas.width, canvas.height);
       pen.drawImage(image, 0, 0, canvas.width, canvas.height);
       const made = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", quality));

@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { Route, Switch, useLocation } from "wouter";
 import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import { useEden } from "@/lib/store";
 import { AppSidebar } from "@/components/AppSidebar";
 import { SaveModal } from "@/components/SaveModal";
 import { DemoBar } from "@/components/DemoBar";
@@ -34,20 +36,20 @@ const PAGE_TITLES: Record<string, string> = {
   "/": "Library",
   "/search": "Search",
   "/collections": "Collections",
-  "/graph": "Knowledge graph",
+  "/graph": "Graph",
   "/settings": "Settings",
-  "/bookmarklet": "Bookmarklet",
+  "/bookmarklet": "Save from any page",
 };
 
 /** Everything behind the sign-in, apart from the reading page. The front page never downloads it. */
 export default function AppLayout() {
   const [location] = useLocation();
+  const { setIsCapturing } = useEden();
   useEffect(() => {
     document.title = `${PAGE_TITLES[location] ?? "Page not found"} · Orchard`;
   }, [location]);
   const sidebarStyle = {
-    "--sidebar-width": "14rem",
-    "--sidebar-width-icon": "3rem",
+    "--sidebar-width": "16rem",
   } as React.CSSProperties;
 
   return (
@@ -56,7 +58,7 @@ export default function AppLayout() {
     <SidebarProvider style={sidebarStyle}>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:text-background"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:text-background"
       >
         Skip to content
       </a>
@@ -64,8 +66,14 @@ export default function AppLayout() {
         <AppSidebar />
         <SidebarInset className="flex flex-col flex-1 bg-background">
           <header className={TOP_BAR_CLASS}>
-            <SidebarTrigger data-testid="button-sidebar-toggle" className="text-muted-foreground" />
-            <ThemeToggle />
+            <SidebarTrigger data-testid="button-sidebar-toggle" className="text-quiet" />
+            <div className="flex items-center gap-2">
+              {/* The pocket is out of sight on a phone, so saving stays one tap away. */}
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11 md:hidden" onClick={() => setIsCapturing(true)} data-testid="button-save-top">
+                Save
+              </Button>
+              <ThemeToggle />
+            </div>
           </header>
           <DemoBar />
           <main id="main" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">

@@ -130,6 +130,7 @@
 }
 .w-picked {
   padding-block: 0.25em;
+  /* look: gradient a flat shape with hard edges, drawn in one box */
   background: linear-gradient(var(--picked), var(--picked)) 0 0 / 100% 100% no-repeat;
   --picked: color-mix(in srgb, var(--ink1) 16%, transparent);
 }
@@ -404,6 +405,7 @@
   width: 9.4em;
   height: 9.6em;
   padding: 2.6em 1.2em 0;
+  /* look: gradient a flat shape with hard edges, drawn in one box */
   background: linear-gradient(225deg, transparent 1.55em, var(--ink1) 1.55em calc(1.55em + 1px), var(--sheet) calc(1.55em + 1px));
   border: 1px solid var(--ink1);
   clip-path: polygon(0 0, calc(100% - 2.2em) 0, 100% 2.2em, 100% 100%, 0 100%);
@@ -581,6 +583,7 @@
   height: 1.6em;
   margin-top: -1px;
   border: 1px solid var(--ink1);
+  /* look: gradient a flat shape with hard edges, drawn in one box */
   background: linear-gradient(var(--ink1), var(--ink1)) 0.45em 50% / 0.55em 0.55em no-repeat, linear-gradient(var(--rule-strong), var(--rule-strong)) 1.5em 50% / calc(100% - 2.4em) 1px no-repeat, var(--sheet);
 }
 .is-bookmarks .hand {

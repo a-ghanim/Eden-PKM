@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { X } from "lucide-react";
@@ -140,6 +141,12 @@ export function SaveModal() {
     };
   }, [open, busy, files, setOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The pocket opens for it too (pocket.css).
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-dropping", coming && !open);
+    return () => document.documentElement.removeAttribute("data-dropping");
+  }, [coming, open]);
+
   const close = () => {
     stop.current?.abort();
     stop.current = null;
@@ -233,15 +240,18 @@ export function SaveModal() {
 
   return (
     <>
-      {coming && !open && (
-        <div role="status" className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-md border-2 border-dashed border-foreground bg-background/90" data-testid="drop-anywhere">
-          <p className="font-reader text-[28px] font-medium tracking-[-0.01em]">Drop it to save it</p>
-        </div>
-      )}
+      {coming &&
+        !open &&
+        createPortal(
+          <div role="status" className="pointer-events-none absolute inset-3 z-50 grid place-items-center border-2 border-dashed border-foreground bg-background/95" data-testid="drop-anywhere">
+            <p className="title">Drop it to save it</p>
+          </div>,
+          document.getElementById("main")?.parentElement ?? document.body,
+        )}
     <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
       <DialogContent className="gap-5 sm:max-w-lg" onPaste={onPaste}>
         <DialogHeader>
-          <DialogTitle className="font-reader text-[28px] font-medium tracking-[-0.01em]">Save something</DialogTitle>
+          <DialogTitle>Save something</DialogTitle>
           <DialogDescription>A page, a video, a post, a screenshot, a PDF.</DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="space-y-4">
@@ -258,7 +268,7 @@ export function SaveModal() {
             }}
             disabled={busy}
             rows={3}
-            className="resize-none text-base"
+            className="resize-none"
             data-testid="input-save-links"
           />
           <label
@@ -268,7 +278,7 @@ export function SaveModal() {
             }}
             onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
             onDrop={onDrop}
-            className={`block cursor-pointer rounded-md border border-dashed p-5 text-[15px] text-muted-foreground transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${over ? "border-foreground bg-muted" : "border-input hover:border-foreground"}`}
+            className={`block cursor-pointer border border-dashed p-5 text-[15px] text-quiet transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-foreground ${over ? "border-foreground bg-shade" : "border-field hover:border-foreground"}`}
             data-testid="dropzone-save"
           >
             <input
@@ -286,12 +296,12 @@ export function SaveModal() {
             <span className="font-medium text-foreground">Choose files</span>, or drop or paste them here. Screenshots, PDF, HTML, Markdown, plain text, or your browser’s bookmarks file.
           </label>
           {files.length > 0 && (
-            <ul className="max-h-44 space-y-1 overflow-y-auto text-sm">
+            <ul className="max-h-44 space-y-1 overflow-y-auto text-[15px]">
               {files.map((file, i) => (
                 <li key={`${file.name}-${i}`} className="flex items-center gap-3">
                   <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                  <span className="shrink-0 text-muted-foreground">{size(file.size)}</span>
-                  <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" disabled={busy} onClick={() => setFiles(files.filter((_, n) => n !== i))} aria-label={`Remove ${file.name}`}>
+                  <span className="shrink-0 text-quiet">{size(file.size)}</span>
+                  <Button type="button" variant="ghost" size="icon" className="shrink-0" disabled={busy} onClick={() => setFiles(files.filter((_, n) => n !== i))} aria-label={`Remove ${file.name}`}>
                     <X className="h-3.5 w-3.5" />
                   </Button>
                 </li>
@@ -299,7 +309,7 @@ export function SaveModal() {
             </ul>
           )}
           {problems.length > 0 && (
-            <ul role="alert" className="max-h-44 space-y-2 overflow-y-auto text-sm text-destructive-text">
+            <ul role="alert" className="max-h-44 space-y-2 overflow-y-auto text-[15px] text-danger">
               {problems.map((p, i) => (
                 <li key={i} className="[overflow-wrap:anywhere]">
                   {p.name && <span className="block font-medium">{p.name}</span>}
@@ -309,7 +319,7 @@ export function SaveModal() {
             </ul>
           )}
           <div className="flex items-center justify-between gap-4">
-            <p role="status" className="text-sm text-muted-foreground">
+            <p role="status" className="text-[15px] text-quiet">
               {saving && (saving.total > 1 ? `Saving, ${saving.done} of ${saving.total} done` : "Reading it and saving…")}
             </p>
             <div className="flex gap-2">
