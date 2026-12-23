@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import "@/components/reader/reader.css";
 import "@/components/front/front.css";
 import { FrontBar } from "@/components/front/FrontBar";
-import { useTheme } from "@/components/ThemeProvider";
 import { openDemo } from "@/hooks/use-auth";
 import type { ItemSummary } from "@shared/schema";
 
@@ -20,17 +19,14 @@ async function find(): Promise<string | undefined> {
 
 /** Opens the demo and goes to its library. Somebody already signed in goes to their own. */
 export default function DemoPage() {
-  const { holdTheme } = useTheme();
   const [, go] = useLocation();
   const queryClient = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
 
   useLayoutEffect(() => {
-    holdTheme("light");
     document.title = "Demo · Orchard";
-    return () => holdTheme(null);
-  }, [holdTheme]);
+  }, []);
 
   useEffect(() => {
     let live = true;

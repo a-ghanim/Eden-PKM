@@ -404,7 +404,7 @@
   width: 9.4em;
   height: 9.6em;
   padding: 2.6em 1.2em 0;
-  background: linear-gradient(225deg, transparent 1.55em, var(--ink1) 1.55em calc(1.55em + 1px), #fffefb calc(1.55em + 1px));
+  background: linear-gradient(225deg, transparent 1.55em, var(--ink1) 1.55em calc(1.55em + 1px), var(--sheet) calc(1.55em + 1px));
   border: 1px solid var(--ink1);
   clip-path: polygon(0 0, calc(100% - 2.2em) 0, 100% 2.2em, 100% 100%, 0 100%);
   transform: translate(16.5em, 0.4em);
@@ -428,7 +428,7 @@
 .w-sheet.is-picture {
   width: 12em;
   padding: 0;
-  background: #fffefb;
+  background: var(--sheet);
   clip-path: none;
 }
 .w-sheet.is-picture img {
@@ -581,7 +581,7 @@
   height: 1.6em;
   margin-top: -1px;
   border: 1px solid var(--ink1);
-  background: linear-gradient(var(--ink1), var(--ink1)) 0.45em 50% / 0.55em 0.55em no-repeat, linear-gradient(var(--rule-strong), var(--rule-strong)) 1.5em 50% / calc(100% - 2.4em) 1px no-repeat, #fffefb;
+  background: linear-gradient(var(--ink1), var(--ink1)) 0.45em 50% / 0.55em 0.55em no-repeat, linear-gradient(var(--rule-strong), var(--rule-strong)) 1.5em 50% / calc(100% - 2.4em) 1px no-repeat, var(--sheet);
 }
 .is-bookmarks .hand {
   transform: translate(18.4em, 21.5em);

@@ -1,17 +1,21 @@
 import { motion } from "framer-motion";
-import { Moon, Sun, Trash2, Download, Upload } from "lucide-react";
+import { Monitor, Moon, Sun, Trash2, Download, Upload } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { useTheme } from "@/components/ThemeProvider";
+import { useTheme, type Choice } from "@/components/ThemeProvider";
 import { useEden } from "@/lib/store";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
+const LOOKS: { value: Choice; label: string; Icon: typeof Sun }[] = [
+  { value: "system", label: "Auto", Icon: Monitor },
+  { value: "light", label: "Light", Icon: Sun },
+  { value: "dark", label: "Dark", Icon: Moon },
+];
+
 export default function SettingsPage() {
-  const { theme, toggleTheme } = useTheme();
+  const { choice, setChoice } = useTheme();
   const { items, setItems } = useEden();
   const { toast } = useToast();
 
@@ -69,29 +73,19 @@ export default function SettingsPage() {
           <CardDescription>Customize how Orchard looks</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              {theme === "dark" ? (
-                <Moon className="w-5 h-5 text-muted-foreground" />
-              ) : (
-                <Sun className="w-5 h-5 text-muted-foreground" />
-              )}
-              <div>
-                <Label htmlFor="dark-mode" className="font-medium">
-                  Dark Mode
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                  {theme === "dark" ? "Currently using dark theme" : "Currently using light theme"}
-                </p>
-              </div>
-            </div>
-            <Switch
-              id="dark-mode"
-              checked={theme === "dark"}
-              onCheckedChange={toggleTheme}
-              data-testid="switch-theme"
-            />
+          <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
+            {LOOKS.map(({ value, label, Icon }) => (
+              <label
+                key={value}
+                className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${choice === value ? "border-foreground bg-muted" : "border-input text-muted-foreground hover:text-foreground"}`}
+              >
+                <input type="radio" name="theme" value={value} checked={choice === value} onChange={() => setChoice(value)} className="sr-only" data-testid={`radio-theme-${value}`} />
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {label}
+              </label>
+            ))}
           </div>
+          <p className="text-sm text-muted-foreground">Auto follows your computer or phone.</p>
         </CardContent>
       </Card>
 

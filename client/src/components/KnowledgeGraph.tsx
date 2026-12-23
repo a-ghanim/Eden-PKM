@@ -89,6 +89,7 @@ export function KnowledgeGraph() {
   const [, setLocation] = useLocation();
   const { theme } = useTheme();
   const svgRef = useRef<SVGSVGElement>(null);
+  const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [hoveredNode, setHoveredNode] = useState<ItemSummary | null>(null);
   const [hoveredPosition, setHoveredPosition] = useState({ x: 0, y: 0 });
@@ -246,6 +247,7 @@ export function KnowledgeGraph() {
       });
 
     svg.call(zoom);
+    zoomRef.current = zoom;
 
     const simulation = d3.forceSimulation<GraphNode>(nodes)
       .force("link", d3.forceLink<GraphNode, GraphLink>(links)
@@ -390,7 +392,8 @@ export function KnowledgeGraph() {
   const handleZoom = (direction: "in" | "out" | "reset") => {
     if (!svgRef.current) return;
     const svg = d3.select(svgRef.current);
-    const zoom = d3.zoom<SVGSVGElement, unknown>();
+    const zoom = zoomRef.current;
+    if (!zoom) return;
 
     if (direction === "reset") {
       svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity);

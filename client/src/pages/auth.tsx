@@ -3,7 +3,6 @@ import "@/components/reader/reader.css";
 import "@/components/front/front.css";
 import { FrontBar } from "@/components/front/FrontBar";
 import { Specimen } from "@/components/front/Specimen";
-import { useTheme } from "@/components/ThemeProvider";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { SIGNED_IN_KEY } from "@/lib/signedIn";
@@ -36,7 +35,6 @@ function GoogleMark() {
 }
 
 export default function AuthPage({ mode, onMode, onBack }: AuthPageProps) {
-  const { holdTheme } = useTheme();
   const { login, register } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,10 +46,8 @@ export default function AuthPage({ mode, onMode, onBack }: AuthPageProps) {
   const isNew = mode === "sign-up";
 
   useLayoutEffect(() => {
-    holdTheme("light");
     window.scrollTo(0, 0);
-    return () => holdTheme(null);
-  }, [holdTheme]);
+  }, []);
 
   useEffect(() => {
     document.title = isNew ? "Create an account · Orchard" : "Sign in · Orchard";

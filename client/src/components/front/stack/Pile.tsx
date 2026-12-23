@@ -107,9 +107,7 @@ function arrange(layer: HTMLElement, ground: HTMLElement, words: HTMLElement, th
     });
     edge += wide[i] + gap;
   });
-  const w = words.getBoundingClientRect();
-  const said = { left: w.left - outer.left, right: w.right - outer.left - 30, bottom: w.bottom - outer.top };
-  return { places, bounds: { left, right: left + g.width, floor, words: over ? said : undefined } };
+  return { places, bounds: { left, right: left + g.width, floor, words: over ? words : undefined } };
 }
 
 /** Everything saved and not yet opened. Press one to hear what it is, or throw it. */
@@ -140,7 +138,7 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
       const els = things.current.filter((el): el is HTMLDivElement => el !== null);
       if (!layer.current || !ground.current || !words.current) return;
       const { places, bounds } = arrange(layer.current, ground.current, words.current, els, groups);
-      ceiling = bounds.words ? bounds.words.bottom + 4 : -Infinity;
+      ceiling = bounds.words ? bounds.words.getBoundingClientRect().bottom - layer.current.getBoundingClientRect().top + 4 : -Infinity;
       if (fall.current) return fall.current.drop(places, bounds);
       for (const p of places) p.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
       tie(places.map((p) => ({ ...p, turn: 0 })));

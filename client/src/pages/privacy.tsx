@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import "@/components/reader/reader.css";
 import "@/components/front/front.css";
 import { FrontBar } from "@/components/front/FrontBar";
-import { useTheme } from "@/components/ThemeProvider";
 
 const MAIL = "orchard-reader-support@googlegroups.com";
 
@@ -37,17 +36,14 @@ const PARTS: { title: string; says: string[] }[] = [
 ];
 
 export default function PrivacyPage() {
-  const { holdTheme } = useTheme();
   const [, go] = useLocation();
   useLayoutEffect(() => {
-    holdTheme("light");
     window.scrollTo(0, 0);
     document.title = "Privacy · Orchard";
     return () => {
-      holdTheme(null);
       document.title = "Orchard: read what you save";
     };
-  }, [holdTheme]);
+  }, []);
   return (
     <div className="reader-page front">
       <FrontBar onHome={() => go("/")} />

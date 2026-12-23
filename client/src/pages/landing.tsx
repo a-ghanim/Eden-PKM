@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "@/components/reader/reader.css";
 import "@/components/front/front.css";
 import { DemoAssist, usePutBack } from "@/components/front/DemoAssist";
@@ -11,7 +11,6 @@ import { SAMPLE_ASSISTS, SAMPLE_PLAIN, SILENCE, STORY } from "@shared/sample";
 import { ReaderArticle } from "@/components/reader/ReaderArticle";
 import { useAssist } from "@/components/reader/assist/AssistProvider";
 import { useSpeech } from "@/components/reader/useSpeech";
-import { useTheme } from "@/components/ThemeProvider";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 const GLOSS = "g:1:specific";
@@ -255,16 +254,10 @@ interface LandingPageProps {
 }
 
 export default function LandingPage({ onDemo, onSignUp, onSignIn }: LandingPageProps) {
-  const { holdTheme } = useTheme();
   const inked = useInked();
   const phone = useIsMobile();
   const lane = useWide(980) && !phone;
   const [kept, setKept] = useState(false);
-
-  useLayoutEffect(() => {
-    holdTheme("light");
-    return () => holdTheme(null);
-  }, [holdTheme]);
 
   return (
     <div className="reader-page front">
