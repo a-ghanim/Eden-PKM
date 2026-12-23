@@ -21,7 +21,7 @@ const DAY = 24 * 60 * 60 * 1000;
 interface Env {
   SERVER: DurableObjectNamespace<Server>;
   FLOOD: RateLimit;
-  /** Claude through Workload Identity Federation (wrangler.jsonc, federated_credentials). */
+  /** Claude through Workload Identity Federation (cloudflare.config.ts). */
   CLAUDE?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
   /** Local development only (.dev.vars). Production stores no key. */
   ANTHROPIC_API_KEY?: string;
@@ -34,7 +34,7 @@ interface Env {
 export class Server extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    // Under `wrangler dev` the binding exists but every call throws ("needs to be run remotely"),
+    // Under `cf dev` the binding exists but every call throws ("needs to be run remotely"),
     // so a key in .dev.vars wins there. Deployed, there is no key and Claude goes through WIF.
     useClaudeBinding(env.ANTHROPIC_API_KEY ? undefined : env.CLAUDE);
     ctx.blockConcurrencyWhile(async () => {

@@ -7,7 +7,7 @@ import { welcome } from "./welcome";
 
 /**
  * "Continue with Google": OpenID Connect's code flow with PKCE. It is off until GOOGLE_CLIENT_ID and
- * GOOGLE_CLIENT_SECRET are set (`wrangler secret put`); the sign-in page asks /api/auth/methods and shows the
+ * GOOGLE_CLIENT_SECRET are set (`cf workers secrets update`); the sign-in page asks /api/auth/methods and shows the
  * button only when it is on. Google sends people back to <site>/api/auth/google/callback.
  */
 const AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";

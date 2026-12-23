@@ -10,3 +10,4 @@ vite.config.ts.*
 *.log
 .wrangler
 .dev.vars
+.cloudflare

@@ -1,7 +1,0 @@
-// The reader: the built client from dist/public. /api/* goes to the orchard-api Worker.
-{
-  "name": "orchard-reader",
-  "pages_build_output_dir": "../dist/public",
-  "compatibility_date": "2026-12-01",
-  "services": [{ "binding": "API", "service": "orchard-api" }]
-}
