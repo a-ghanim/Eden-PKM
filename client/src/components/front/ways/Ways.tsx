@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./ways.css";
 import { Spine, type Volume } from "../stack/Spine";
-import { EMERSON } from "../stack/volumes";
+import { EMERSON, PLATO } from "../stack/volumes";
 
 /** How long one scene runs, and how far each starts behind the one before it. */
 const RUN = 4000;
@@ -19,7 +19,6 @@ function Hand({ children }: { children?: ReactNode }) {
 }
 
 const LINK = "classics.mit.edu/Plato/phaedrus.html";
-const PHAEDRUS: Volume = { title: "Phaedrus", by: "Plato", line: "", size: "m", cloth: "paper" };
 /** A PDF goes by its file name; Orchard doesn't know who wrote it. */
 const STUDIES: Volume = { title: "Of Studies", by: "", line: "", size: "m", cloth: "paper" };
 
@@ -35,7 +34,7 @@ function Link() {
         <span className="w-pasted">{LINK}</span>
       </div>
       <span className="w-tag is-put">Paste</span>
-      <Spine volume={PHAEDRUS} />
+      <Spine volume={PLATO} />
       <Hand />
     </>
   );

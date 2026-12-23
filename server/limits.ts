@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { and, count, eq, gt, inArray, lt } from "drizzle-orm";
-import { usageEvents } from "@shared/schema";
+import { usageEvents, users } from "@shared/schema";
 import { db } from "./db";
 
 /**
@@ -14,7 +14,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export type AiKind = "ask" | "chat" | "analyze" | "connect" | "assist" | "plain" | "recap";
-type Kind = AiKind | "feedback" | "register" | "login_fail";
+type Kind = AiKind | "feedback" | "register" | "login_fail" | "guest" | "guest_ai";
 
 const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   ask: { max: 30, windowMs: HOUR },
@@ -30,6 +30,10 @@ const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   feedback: { max: 200, windowMs: HOUR },
   // Per IP address.
   register: { max: 5, windowMs: HOUR },
+  // Demos opened. A whole campus can share one address, so this is loose.
+  guest: { max: 100, windowMs: HOUR },
+  // Claude calls all demo visitors share in a day, so opening another demo never opens another budget.
+  guest_ai: { max: 100, windowMs: DAY },
   login_fail: { max: 10, windowMs: 15 * MINUTE },
 };
 
@@ -78,7 +82,11 @@ export function spendAi(kind: AiKind, userId: string): boolean {
       .where(and(inArray(usageEvents.kind, AI_KINDS), gt(usageEvents.at, Date.now() - DAY)))
       .get();
     if ((site?.n ?? 0) >= AI_DAILY_CAP) return false;
-    return take(kind, userId);
+    const guest = db.select({ guest: users.guest }).from(users).where(eq(users.id, userId)).get()?.guest;
+    if (guest && atLimit("guest_ai", "all")) return false;
+    if (!take(kind, userId)) return false;
+    if (guest) record("guest_ai", "all");
+    return true;
   } catch (error) {
     // No count, no call: a broken limit must not turn into an open one.
     console.error("Usage limit check failed:", error);

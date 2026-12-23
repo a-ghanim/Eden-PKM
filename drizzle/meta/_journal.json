@@ -29,6 +29,13 @@
       "when": 1797947959680,
       "tag": "0003_workable_silver_fox",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798007793199,
+      "tag": "0004_open_demo",
+      "breakpoints": true
     }
   ]
 }

@@ -157,7 +157,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-3 space-y-2">
-        {user && (
+        {user && !user.guest && (
           <div className="flex items-center gap-3 px-3 py-2" data-testid="container-user-profile">
             <Avatar className="h-8 w-8">
               <AvatarImage src={user.profileImageUrl || undefined} alt={user.firstName || 'User'} />
@@ -197,7 +197,7 @@ export function AppSidebar() {
           data-testid="button-logout"
         >
           <LogOut className="w-4 h-4" />
-          <span>Log out</span>
+          <span>{user?.guest ? "Leave the demo" : "Log out"}</span>
         </SidebarMenuButton>
       </SidebarFooter>
 

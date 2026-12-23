@@ -249,17 +249,17 @@ function Night() {
 }
 
 interface LandingPageProps {
+  onDemo: () => void;
   onSignUp: () => void;
   onSignIn: () => void;
 }
 
-export default function LandingPage({ onSignUp, onSignIn }: LandingPageProps) {
+export default function LandingPage({ onDemo, onSignUp, onSignIn }: LandingPageProps) {
   const { holdTheme } = useTheme();
   const inked = useInked();
   const phone = useIsMobile();
   const lane = useWide(980) && !phone;
   const [kept, setKept] = useState(false);
-  const demo = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
     holdTheme("light");
@@ -280,16 +280,11 @@ export default function LandingPage({ onSignUp, onSignIn }: LandingPageProps) {
                 Orchard is a reader for the articles you keep meaning to get to. Claude helps in the margin and leaves the author’s words alone.
               </p>
               <div className="hero-actions">
-                <button type="button" className="front-button" onClick={onSignUp} data-testid="button-get-started">
-                  Create an account
+                <button type="button" className="front-button" onClick={onDemo} data-testid="button-demo">
+                  Open the demo
                 </button>
-                <button
-                  type="button"
-                  className="front-link"
-                  onClick={() => demo.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" })}
-                  data-testid="button-try"
-                >
-                  Try it below
+                <button type="button" className="front-link" onClick={onSignUp} data-testid="button-get-started">
+                  Create an account
                 </button>
               </div>
               <InkKey />
@@ -298,7 +293,7 @@ export default function LandingPage({ onSignUp, onSignIn }: LandingPageProps) {
           <Stack />
         </section>
 
-        <section id="try" ref={demo} className="try" aria-label="Try the reader">
+        <section id="try" className="try" aria-label="Try the reader">
           <DemoAssist id="front-plato" blocks={STORY} data={SAMPLE_ASSISTS} plainWords={SAMPLE_PLAIN} lane={lane} phone={phone}>
             <PlatoReader kept={kept} setKept={setKept} onSignUp={onSignUp} />
           </DemoAssist>

@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Spine, type Volume } from "./Spine";
 import type { Bounds, Fall, Place } from "./fall";
-import { BACON, EMERSON, HAZLITT, MONTAIGNE, PLATO, READING, SWIFT, WALKING } from "./volumes";
+import { BACON, EMERSON, HAZLITT, MONTAIGNE, PLATO, SWIFT, WALDEN, WALKING } from "./volumes";
 
 /** From left to right. A group lies in a heap, the last on top; one by itself stands on end. */
-const WIDE: Volume[][] = [[PLATO, SWIFT, HAZLITT, BACON], [EMERSON], [WALKING], [MONTAIGNE, READING]];
-const SMALL: Volume[][] = [[PLATO, HAZLITT, SWIFT, BACON], [WALKING]];
+const WIDE: Volume[][] = [[HAZLITT, SWIFT, PLATO, BACON], [EMERSON], [WALKING], [MONTAIGNE, WALDEN]];
+const SMALL: Volume[][] = [[HAZLITT, SWIFT, PLATO, BACON], [WALKING]];
 /** How far each one in a heap sits from the middle, as a share of the room it has. */
 const SLIP = [0, 0.55, -0.5, 0.2];
 

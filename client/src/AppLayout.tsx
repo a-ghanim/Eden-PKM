@@ -6,6 +6,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { CaptureModal } from "@/components/CaptureModal";
 import { BatchImportModal } from "@/components/BatchImportModal";
 import { FileUploadModal } from "@/components/FileUploadModal";
+import { DemoBar } from "@/components/DemoBar";
 import { ChatInterface } from "@/components/ChatInterface";
 import { useEden } from "@/lib/store";
 import { TOP_BAR_CLASS } from "@/lib/layout";
@@ -70,6 +71,7 @@ export default function AppLayout() {
             <SidebarTrigger data-testid="button-sidebar-toggle" className="text-muted-foreground" />
             <ThemeToggle />
           </header>
+          <DemoBar />
           <main id="main" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">
             <AppRouter />
           </main>

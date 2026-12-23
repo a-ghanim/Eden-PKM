@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `guest` integer DEFAULT false NOT NULL;

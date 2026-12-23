@@ -23,6 +23,37 @@ declare module "express-session" {
 
 /** Whether "Continue with Google" is set up. */
 export const isOn = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
+let checked: Promise<boolean> | null = null;
+/**
+ * Whether Google takes our secret, asked once with a code that can't be real: 401 means the secret is wrong, anything
+ * else is only about the code. The button stays hidden while it is wrong. A new secret restarts the Worker, which asks again.
+ */
+function accepted(): Promise<boolean> {
+  checked ??= fetch(TOKEN, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code: "check",
+      client_id: process.env.GOOGLE_CLIENT_ID!,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      redirect_uri: "https://orchard-reader.pages.dev/api/auth/google/callback",
+      grant_type: "authorization_code",
+    }).toString(),
+    signal: AbortSignal.timeout(5_000),
+  }).then(
+    (answer) => {
+      if (answer.status === 401) console.error("Google refuses GOOGLE_CLIENT_SECRET, so its button is hidden");
+      return answer.status !== 401;
+    },
+    () => {
+      checked = null;
+      return true;
+    },
+  );
+  return checked;
+}
+
 const secret = () => randomBytes(32).toString("base64url");
 
 /** The address Google returns to. Google itself refuses any address the client was not registered with. */
@@ -73,8 +104,8 @@ async function whoIs(code: string, verifier: string, nonce: string, redirectUri:
 export function registerGoogleRoutes(app: Express): void {
   const back = (res: Response, problem: "google" | "email_taken" | "limit") => res.redirect(`/sign-in?problem=${problem}`);
 
-  app.get("/api/auth/methods", (_req, res) => {
-    res.json({ google: isOn() });
+  app.get("/api/auth/methods", async (_req, res) => {
+    res.json({ google: isOn() && (await accepted()) });
   });
 
   app.get("/api/auth/google", (req, res, next) => {
@@ -112,13 +143,12 @@ export function registerGoogleRoutes(app: Express): void {
         // Orchard never checked that a password account's email belongs to whoever typed it, so Google may not open one.
         if (await authStorage.isEmailTaken(who.email)) return back(res, "email_taken");
         if (!take("register", clientIp(req))) return back(res, "limit");
-        user = await authStorage.createGoogleUser({
-          googleId: who.sub,
-          email: who.email.toLowerCase(),
-          firstName: who.given_name,
-          lastName: who.family_name,
-        });
-        welcome(user.id);
+        const profile = { googleId: who.sub, email: who.email.toLowerCase(), firstName: who.given_name, lastName: who.family_name };
+        if (req.user?.guest) user = await authStorage.adoptGuest(req.user.id, profile);
+        else {
+          user = await authStorage.createGoogleUser(profile);
+          welcome(user.id);
+        }
       }
       req.login(user, (err) => (err ? next(err) : res.redirect("/")));
     } catch (problem) {
