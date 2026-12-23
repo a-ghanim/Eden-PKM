@@ -1,0 +1,686 @@
+/*
+ * Four ways to save, acted out. The rules below draw how each scene ends; the keyframes only say how it got there,
+ * so somebody who asked for less motion sees the ending. One em is a fortieth of the scene's width.
+ */
+@property --n {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 100;
+}
+.ways {
+  grid-column: 1 / -1;
+  margin-top: 40px;
+}
+.ways ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ways h4 {
+  margin: 18px 0 2px;
+  font: 500 17px/1.5 var(--sans);
+}
+.ways li p {
+  max-width: 24em;
+  padding-inline-end: 24px;
+  font-size: 16px;
+  color: var(--grey);
+}
+.way {
+  container-type: inline-size;
+  aspect-ratio: 40 / 27;
+  border: solid var(--rule-strong);
+  border-width: 1px 1px 1px 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ways li:first-child .way {
+  border-inline-start-width: 1px;
+}
+.way-in {
+  position: relative;
+  /* In a row they go one after the other. */
+  --wait: var(--late, 0ms);
+  height: 100%;
+  font: 400 calc(100cqw / 40) / 1 var(--sans);
+  color: var(--ink1);
+}
+.way-in > * {
+  position: absolute;
+}
+/* Every moving part runs on one clock. */
+.way-in :where(.hand, .hand svg, .w-tag, .w-picked, .w-hint, .w-pasted, .w-save, .w-notice, .w-drop, .w-sheet, .w-send, .w-count, .w-heap i, .spine) {
+  animation: 4s linear var(--wait, 0ms) backwards paused;
+}
+.way-in[data-on] :where(.hand, .hand svg, .w-tag, .w-picked, .w-hint, .w-pasted, .w-save, .w-notice, .w-drop, .w-sheet, .w-send, .w-count, .w-heap i, .spine) {
+  animation-play-state: running;
+}
+
+/* ---------- shared: the pointer, and the piece that lands ---------- */
+.hand {
+  z-index: 3;
+  top: 0;
+  left: 0;
+}
+.hand svg {
+  display: block;
+  width: 2.5em;
+  overflow: visible;
+  transform-origin: 0 0;
+  fill: var(--ink1);
+  stroke: var(--paper);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.way .spine {
+  --u: 2.75em;
+  bottom: 0;
+  left: 10cqw;
+}
+@keyframes way-press {
+  0% {
+    scale: 1;
+  }
+  50% {
+    scale: 0.8;
+  }
+}
+.w-tag {
+  z-index: 2;
+  right: 2.6667em;
+  padding: 0.4em 0.6em;
+  background: var(--ink1);
+  color: var(--paper);
+  font: 500 1.5em/1 var(--sans);
+}
+.w-tag.is-copy {
+  top: calc(7.6em / 1.5 - 1px);
+}
+.w-tag.is-put {
+  top: calc(15.6em / 1.5 - 1px);
+}
+
+/* ---------- a link ---------- */
+.w-field {
+  box-sizing: border-box;
+  left: 4em;
+  width: 32em;
+  height: 4.6em;
+  padding-inline: 1.3em;
+  display: flex;
+  align-items: center;
+  z-index: 1;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  white-space: nowrap;
+}
+.w-field span {
+  font-size: 1.55em;
+}
+.w-field.is-address {
+  top: 3em;
+  color: var(--grey);
+}
+.w-field.is-paste {
+  top: 11em;
+  border-color: var(--ink1);
+}
+.w-picked {
+  padding-block: 0.25em;
+  background: linear-gradient(var(--picked), var(--picked)) 0 0 / 100% 100% no-repeat;
+  --picked: color-mix(in srgb, var(--ink1) 16%, transparent);
+}
+.w-hint {
+  position: absolute;
+  color: var(--grey);
+  opacity: 0;
+}
+.is-link .hand {
+  --end: 31.6em;
+  transform: translate(33em, 20.4em);
+  animation-name: link-hand;
+}
+.is-link .w-picked {
+  animation-name: link-pick;
+}
+.is-link .w-hint {
+  animation-name: link-hint;
+}
+.is-link .w-pasted {
+  animation-name: link-pasted;
+}
+.is-link .is-copy {
+  animation-name: link-copy;
+}
+.is-link .is-put {
+  animation-name: link-put;
+}
+.is-link .spine {
+  animation-name: link-land;
+}
+@keyframes link-hand {
+  0% {
+    transform: translate(30em, 20em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  14%,
+  17% {
+    transform: translate(5.2em, 5em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  31%,
+  41% {
+    transform: translate(var(--end), 5.4em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  54%,
+  70% {
+    transform: translate(17em, 13em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  84% {
+    transform: translate(33em, 20.4em);
+  }
+}
+@keyframes link-pick {
+  0%,
+  17% {
+    background-size: 0 100%;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  31% {
+    background-size: 100% 100%;
+  }
+}
+@keyframes link-copy {
+  0%,
+  32.9% {
+    opacity: 0;
+  }
+  33% {
+    opacity: 1;
+  }
+}
+@keyframes link-put {
+  0%,
+  57.9% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+}
+@keyframes link-hint {
+  0%,
+  57.9% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0;
+  }
+}
+@keyframes link-pasted {
+  0%,
+  57.9% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+}
+@keyframes link-land {
+  0%,
+  68% {
+    transform: translateY(-29cqw);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  79% {
+    transform: rotate(-1.4deg);
+    animation-timing-function: ease-out;
+  }
+  82% {
+    transform: none;
+  }
+}
+
+/* ---------- a button in the browser ---------- */
+.w-window {
+  box-sizing: border-box;
+  top: 3em;
+  left: 4em;
+  width: 32em;
+  height: 14.4em;
+  z-index: 1;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+}
+.w-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  height: 4.4em;
+  padding-inline: 0.8em;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.w-bar span {
+  padding: 0.5em 0.6em;
+  border: 1px solid transparent;
+  font: 500 1.5em/1 var(--sans);
+  color: var(--grey);
+}
+.w-bar .w-save {
+  border-color: var(--ink1);
+  color: var(--ink1);
+}
+.w-notice {
+  position: absolute;
+  padding: 0.7em 0.8em;
+  background: var(--ink1);
+  color: var(--paper);
+  font: 500 1.5em/1 var(--sans);
+  top: calc(5.4em / 1.5);
+  right: calc(1em / 1.5);
+}
+.w-window b {
+  display: block;
+  margin: 0.75em 0.6em 0.45em;
+  font: 500 2.4em/1 var(--serif);
+  letter-spacing: -0.015em;
+}
+.w-window i {
+  display: block;
+  width: 28em;
+  height: 1px;
+  margin: 1.25em 0 0 1.45em;
+  background: var(--rule-strong);
+}
+.w-window i:last-child {
+  width: 19em;
+}
+.is-button .hand {
+  transform: translate(33em, 19em);
+  animation-name: button-hand;
+}
+.is-button .hand svg {
+  animation: way-press 0.24s ease-in-out calc(var(--wait, 0ms) + 1.3s) backwards paused;
+}
+.is-button .w-save {
+  animation-name: button-fill;
+}
+.is-button .w-notice {
+  animation-name: button-notice;
+}
+.is-button .spine {
+  animation-name: button-land;
+}
+@keyframes button-hand {
+  0%,
+  6% {
+    transform: translate(9em, 21em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  28%,
+  48% {
+    transform: translate(22em, 5.6em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  66% {
+    transform: translate(33em, 19em);
+  }
+}
+@keyframes button-fill {
+  34.9% {
+    background: transparent;
+    color: var(--ink1);
+  }
+  35%,
+  42% {
+    background: var(--ink1);
+    color: var(--paper);
+  }
+  42.1% {
+    background: transparent;
+    color: var(--ink1);
+  }
+}
+@keyframes button-notice {
+  0%,
+  43.9% {
+    opacity: 0;
+  }
+  44% {
+    opacity: 1;
+  }
+}
+@keyframes button-land {
+  0%,
+  47% {
+    transform: translateY(-25cqw);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  57% {
+    transform: rotate(1.2deg);
+    animation-timing-function: ease-out;
+  }
+  60% {
+    transform: none;
+  }
+}
+
+/* ---------- a file ---------- */
+.w-drop {
+  box-sizing: border-box;
+  top: 3em;
+  left: 17em;
+  width: 19em;
+  height: 15em;
+  z-index: 1;
+  border: 1px solid var(--ink1);
+  background: color-mix(in srgb, var(--ink1) 6%, var(--paper));
+  display: grid;
+  place-items: end center;
+  padding-bottom: 1.1em;
+}
+.w-drop span {
+  font: 500 1.5em/1 var(--sans);
+}
+/* Where the file was. */
+.w-ghost {
+  box-sizing: border-box;
+  top: 4em;
+  left: 4em;
+  width: 9.4em;
+  height: 9.6em;
+  border: 1px dashed var(--rule-strong);
+}
+.w-sheet {
+  z-index: 2;
+  box-sizing: border-box;
+  top: 4em;
+  left: 4em;
+  width: 9.4em;
+  height: 9.6em;
+  padding: 2.6em 1.2em 0;
+  background: linear-gradient(225deg, transparent 1.55em, var(--ink1) 1.55em calc(1.55em + 1px), #fffefb calc(1.55em + 1px));
+  border: 1px solid var(--ink1);
+  clip-path: polygon(0 0, calc(100% - 2.2em) 0, 100% 2.2em, 100% 100%, 0 100%);
+  transform: translate(17.8em, 0.4em);
+}
+.w-sheet i {
+  display: block;
+  height: 1px;
+  margin-bottom: 1em;
+  background: var(--rule-strong);
+}
+.w-sheet i:nth-child(4) {
+  width: 60%;
+}
+.w-sheet span {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0.8em;
+  text-align: center;
+  font: 500 1.25em/1 var(--sans);
+}
+.is-file .hand {
+  transform: translate(33em, 20em);
+  animation-name: file-hand;
+}
+.is-file .w-sheet {
+  animation-name: file-sheet;
+}
+.is-file .w-drop {
+  animation-name: file-drop;
+}
+.is-file .spine {
+  left: 42.5cqw;
+  animation-name: file-land;
+}
+@keyframes file-hand {
+  0% {
+    transform: translate(19em, 22em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  18%,
+  24% {
+    transform: translate(8.6em, 6.6em);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  52%,
+  62% {
+    transform: translate(26.4em, 7em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  78% {
+    transform: translate(33em, 20em);
+  }
+}
+@keyframes file-sheet {
+  0%,
+  21% {
+    transform: none;
+  }
+  24% {
+    transform: rotate(-4deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  52%,
+  55% {
+    transform: translate(17.8em, 0.4em) rotate(-4deg);
+  }
+  58% {
+    transform: translate(17.8em, 0.4em);
+  }
+}
+@keyframes file-drop {
+  0%,
+  42% {
+    border-style: dashed;
+    background: var(--paper);
+  }
+  42.1% {
+    border-style: solid;
+    background: color-mix(in srgb, var(--ink1) 6%, var(--paper));
+  }
+}
+@keyframes file-land {
+  0%,
+  62% {
+    transform: translateY(-22.5cqw);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  72% {
+    transform: rotate(-1.2deg);
+    animation-timing-function: ease-out;
+  }
+  75% {
+    transform: none;
+  }
+}
+
+/* ---------- old bookmarks ---------- */
+.w-upload {
+  box-sizing: border-box;
+  top: 3em;
+  left: 4em;
+  width: 13.4em;
+  height: 17em;
+  border: 1px solid var(--ink1);
+  background: color-mix(in srgb, var(--ink1) 6%, var(--paper));
+}
+.w-send {
+  position: absolute;
+  inset-inline: calc(1.2em / 1.5);
+  bottom: calc(1.2em / 1.5);
+  padding: 0.65em 0;
+  text-align: center;
+  background: var(--ink1);
+  color: var(--paper);
+  font: 500 1.5em/1 var(--sans);
+}
+.w-sheet.is-list {
+  top: 4em;
+  left: 5.2em;
+  width: 11em;
+  transform: none;
+}
+.w-sheet.is-list i {
+  margin-inline-start: 1.5em;
+}
+.w-sheet.is-list i::before {
+  content: "";
+  position: absolute;
+  left: 1.2em;
+  width: 0.7em;
+  height: 0.7em;
+  margin-top: -0.35em;
+  background: var(--ink1);
+}
+/* The books drop from behind it. */
+.w-count {
+  --n: 100;
+  z-index: 1;
+  top: 0;
+  right: 0.52em;
+  width: 3.48em;
+  padding-top: 0.52em;
+  background: var(--paper);
+  text-align: end;
+  font: 500 5em/1 var(--serif);
+  letter-spacing: -0.03em;
+  counter-reset: n var(--n);
+}
+.w-count::before {
+  content: counter(n);
+}
+.w-heap {
+  right: 2.6em;
+  bottom: 0;
+  width: 17.4em;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+}
+.w-heap i {
+  box-sizing: border-box;
+  height: 1.6em;
+  margin-top: -1px;
+  border: 1px solid var(--ink1);
+  background:
+    linear-gradient(currentColor, currentColor) 0.5em 0 / 1px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) calc(100% - 0.5em) 0 / 1px 100% no-repeat,
+    var(--cloth);
+}
+.w-heap .on-ink {
+  --cloth: var(--ink1);
+  color: var(--paper);
+}
+.is-bookmarks .hand {
+  transform: translate(18.4em, 21.5em);
+  animation-name: marks-hand;
+}
+.is-bookmarks .hand svg {
+  animation: way-press 0.24s ease-in-out calc(var(--wait, 0ms) + 1s) backwards paused;
+}
+.is-button[data-on] .hand svg,
+.is-bookmarks[data-on] .hand svg {
+  animation-play-state: running;
+}
+.is-bookmarks .w-sheet {
+  animation-name: marks-sheet;
+}
+.is-bookmarks .w-send {
+  animation-name: marks-send;
+}
+.is-bookmarks .w-count {
+  animation-name: marks-count;
+}
+.is-bookmarks .w-heap i {
+  animation: marks-land 0.42s cubic-bezier(0.5, 0, 0.9, 0.6) calc(var(--wait, 0ms) + 1.25s + var(--i) * 0.2s) backwards paused;
+}
+.is-bookmarks[data-on] .w-heap i {
+  animation-play-state: running;
+}
+@keyframes marks-hand {
+  0% {
+    transform: translate(21em, 9em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  22%,
+  40% {
+    transform: translate(13.6em, 17.8em);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  54% {
+    transform: translate(18.4em, 21.5em);
+  }
+}
+@keyframes marks-sheet {
+  0% {
+    transform: translateY(-15em) rotate(4deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  15% {
+    transform: none;
+  }
+}
+@keyframes marks-send {
+  0%,
+  27.9% {
+    background: var(--paper);
+    color: var(--ink1);
+    box-shadow: inset 0 0 0 1px var(--ink1);
+  }
+  28% {
+    background: var(--ink1);
+    color: var(--paper);
+  }
+}
+@keyframes marks-count {
+  0%,
+  31% {
+    --n: 0;
+  }
+  82% {
+    --n: 100;
+  }
+}
+@keyframes marks-land {
+  0% {
+    transform: translateY(-29em);
+  }
+}
+
+/* ---------- narrower ---------- */
+@media (max-width: 1439px) {
+  .ways ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 40px;
+  }
+  .ways li:nth-child(odd) .way {
+    border-inline-start-width: 1px;
+  }
+}
+@media (max-width: 767px) {
+  .ways ul {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 32px;
+  }
+  .ways .way {
+    border-inline-start-width: 1px;
+  }
+  .ways {
+    margin-top: 16px;
+  }
+  .way-in {
+    --wait: 0ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .way-in * {
+    animation: none !important;
+  }
+}
