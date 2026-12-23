@@ -653,3 +653,9 @@
     animation: none !important;
   }
 }
+
+/* The name, drawn the same on the front page and in the library. */
+.wordmark {
+  font: 500 24px/44px "Newsreader", "Iowan Old Style", Georgia, serif;
+  letter-spacing: -0.01em;
+}

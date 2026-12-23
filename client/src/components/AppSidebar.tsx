@@ -50,8 +50,8 @@ export function AppSidebar() {
     <Sidebar className="border-r border-sidebar-border/50">
       <SidebarHeader className="p-4 pb-2">
         <Link href="/">
-          <span className="font-serif text-2xl tracking-tight cursor-pointer hover:opacity-80 transition-opacity">
-            orchard
+          <span className="wordmark cursor-pointer hover:opacity-80 transition-opacity">
+            Orchard
           </span>
         </Link>
       </SidebarHeader>
