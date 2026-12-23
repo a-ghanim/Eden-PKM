@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./ways.css";
-import { Spine, type Volume } from "../stack/Spine";
-import { EMERSON, PLATO } from "../stack/volumes";
+import { Row } from "../stack/Thing";
+import { PAGE, PICTURE, TAB } from "../stack/things";
 
 /** How long one scene runs, and how far each starts behind the one before it. */
 const RUN = 4000;
@@ -18,9 +18,9 @@ function Hand({ children }: { children?: ReactNode }) {
   );
 }
 
-const LINK = "classics.mit.edu/Plato/phaedrus.html";
-/** A PDF goes by its file name; Orchard doesn't know who wrote it. */
-const STUDIES: Volume = { title: "Of Studies", by: "", line: "", size: "m", cloth: "paper" };
+const LINK = "info.cern.ch/hypertext/WWW";
+/** The row in the scene is narrow, so the name is the one Claude would shorten it to. */
+const BUG = { ...PICTURE, title: "First case of bug", from: "Uploaded" };
 
 function Link() {
   return (
@@ -34,7 +34,7 @@ function Link() {
         <span className="w-pasted">{LINK}</span>
       </div>
       <span className="w-tag is-put">Paste</span>
-      <Spine volume={PLATO} />
+      <Row saved={PAGE} />
       <Hand />
     </>
   );
@@ -49,13 +49,13 @@ function Button() {
           <span>Maps</span>
           <span className="w-save">Save to Orchard</span>
         </div>
-        <b>Self-Reliance</b>
+        <b>{TAB.title}</b>
         <i />
         <i />
         <i />
         <div className="w-notice">Saved to Orchard</div>
       </div>
-      <Spine volume={EMERSON} />
+      <Row saved={TAB} />
       <Hand />
     </>
   );
@@ -66,32 +66,28 @@ function File() {
     <>
       <div className="w-ghost" />
       <div className="w-drop">
-        <span>Drop a file</span>
+        <span>Drop it here</span>
       </div>
-      <Spine volume={STUDIES} />
-      <div className="w-sheet">
-        <i />
-        <i />
-        <i />
-        <i />
-        <span>Of Studies.pdf</span>
+      <Row saved={BUG} />
+      <div className="w-sheet is-picture">
+        <img src="/demo/first-bug-s.jpg" alt="" draggable={false} loading="lazy" />
       </div>
       <Hand />
     </>
   );
 }
 
-/** Width, how far along it lies, and what it is printed on. The first is at the bottom. */
-const HEAP: [number, number, string][] = [
-  [17, 0, "ink"],
-  [14, 2, "paper"],
-  [16, 0.5, "tint"],
-  [12, 3, "paper"],
-  [15, 1, "ink"],
-  [13, 2.6, "tint"],
-  [15.5, 0.4, "paper"],
-  [11, 3.4, "paper"],
-  [13.5, 1.6, "ink"],
+/** How long each link is, and how far along it lies. The first is at the bottom. */
+const HEAP: [number, number][] = [
+  [17, 0],
+  [14, 2],
+  [16, 0.5],
+  [12, 3],
+  [15, 1],
+  [13, 2.6],
+  [15.5, 0.4],
+  [11, 3.4],
+  [13.5, 1.6],
 ];
 
 function Bookmarks() {
@@ -109,8 +105,8 @@ function Bookmarks() {
       </div>
       <div className="w-count" />
       <div className="w-heap">
-        {HEAP.map(([w, x, cloth], i) => (
-          <i key={i} className={`on-${cloth}`} style={{ width: `${w}em`, marginInlineStart: `${x}em`, "--i": i } as CSSProperties} />
+        {HEAP.map(([w, x], i) => (
+          <i key={i} style={{ width: `${w}em`, marginInlineStart: `${x}em`, "--i": i } as CSSProperties} />
         ))}
       </div>
       <Hand />
@@ -119,9 +115,9 @@ function Bookmarks() {
 }
 
 const WAYS = [
-  { name: "link", title: "A link", says: "Paste it. Orchard keeps the text and drops the rest of the page.", Scene: Link },
+  { name: "link", title: "A link", says: "To a page, a video or a post. Orchard keeps the words and drops the rest of the page.", Scene: Link },
   { name: "button", title: "A button in your browser", says: "Add it once. After that, one click on a computer saves most pages.", Scene: Button },
-  { name: "file", title: "A file", says: "PDF, HTML, Markdown or plain text. Orchard keeps the first 50,000 characters.", Scene: File },
+  { name: "file", title: "A screenshot or a file", says: "Paste it or drop it anywhere in your library. Claude copies the words out of pictures. PDF, HTML, Markdown and plain text work too.", Scene: File },
   { name: "bookmarks", title: "Your old bookmarks", says: "Upload your browser’s export file. Orchard takes the first 100 links.", Scene: Bookmarks },
 ] as const;
 

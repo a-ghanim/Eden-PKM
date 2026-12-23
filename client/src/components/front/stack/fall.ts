@@ -1,15 +1,16 @@
 import * as CANNON from "cannon-es";
 
-/** Where a spine stands: the middle of it, in pixels from the top left of the layer. */
+/** Where a thing lies: the middle of it, in pixels from the top left of the layer. */
 export interface Place {
   el: HTMLElement;
   x: number;
   y: number;
-  /** Its own size, before it is stood on end. */
   w: number;
   h: number;
-  upright: boolean;
 }
+
+/** Where one is right now, and how far it is turned. */
+export type Pose = Pick<Place, "x" | "y" | "w" | "h"> & { turn: number };
 
 export interface Bounds {
   left: number;
@@ -32,15 +33,13 @@ export function put(el: HTMLElement, x: number, y: number, turn: number) {
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const PX = 100;
-/** Small steps: at sixty a second the spines tremble where they touch. */
+/** Small steps: at sixty a second the things tremble where they touch. */
 const STEP = 1 / 240;
-/** The two ways a title reads: lying, and on end with its top to the right. */
-const READABLE = [0, -Math.PI / 2];
 const LOOSE = 1;
 const FIXED = 2;
 
-/** Lets the spines fall, be thrown, and come to rest. They are plain page elements; this only moves them. */
-export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fall {
+/** Lets the things fall, be thrown, and come to rest. They are plain page elements; this only moves them. */
+export function startFall(layer: HTMLElement, onPress: (i: number) => void, onMove: (poses: Pose[]) => void): Fall {
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -24, 0) });
   world.allowSleep = true;
   (world.solver as CANNON.GSSolver).iterations = 14;
@@ -91,8 +90,7 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       body.linearFactor.set(1, 1, 0);
       body.angularFactor.set(0, 0, 1);
       body.addShape(new CANNON.Box(new CANNON.Vec3(place.w / 2 / PX, place.h / 2 / PX, 0.5)));
-      const turn = place.upright ? -Math.PI / 2 : 0;
-      body.quaternion.setFromEuler(0, 0, turn + (Math.random() - 0.5) * 0.16);
+      body.quaternion.setFromEuler(0, 0, (Math.random() - 0.5) * 0.16);
       world.addBody(body);
       return { place, body, was: [body.position.x, body.position.y, angle(body)] };
     });
@@ -105,9 +103,9 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
       was[1] = body.position.y;
       was[2] = angle(body);
       if (body.sleepState === CANNON.Body.SLEEPING || i === held?.i) return;
-      // In the air a spine turns the way it can be read, lying or on end. Once it touches something, only one that is nearly upside down is helped:
+      // In the air a thing turns the right way up. Once it touches something, only one that is far over is helped:
       // holding the others straight would leave them hanging on nothing.
-      const off = READABLE.map((t) => wrap(t - was[2])).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
+      const off = wrap(-was[2]);
       const over = Math.min(Math.abs(off) - (touching.has(body) ? 0.9 : 0.02), 0.6);
       if (over > 0) body.torque.z += (Math.sign(off) * over * 300 - body.angularVelocity.z * 28) * body.inertia.z;
     });
@@ -130,11 +128,14 @@ export function startFall(layer: HTMLElement, onPress: (i: number) => void): Fal
   }
   /** Between two steps, `part` of the way: a screen does not refresh in time with them. */
   function draw(part: number) {
-    for (const { place, body, was } of loose) {
-      const a = angle(body);
-      const turned = wrap(a - was[2]);
-      put(place.el, (was[0] + (body.position.x - was[0]) * part) * PX, -(was[1] + (body.position.y - was[1]) * part) * PX, -(was[2] + turned * part));
-    }
+    const poses = loose.map(({ place, body, was }) => {
+      const x = (was[0] + (body.position.x - was[0]) * part) * PX;
+      const y = -(was[1] + (body.position.y - was[1]) * part) * PX;
+      const turn = -(was[2] + wrap(angle(body) - was[2]) * part);
+      put(place.el, x, y, turn);
+      return { x, y, w: place.w, h: place.h, turn };
+    });
+    onMove(poses);
   }
 
   let frame = 0;

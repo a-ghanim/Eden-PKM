@@ -3,13 +3,12 @@ import "@/components/reader/reader.css";
 import "@/components/front/front.css";
 import { DemoAssist, usePutBack } from "@/components/front/DemoAssist";
 import { FrontBar } from "@/components/front/FrontBar";
-import { Stack } from "@/components/front/stack/Stack";
+import { Pile } from "@/components/front/stack/Pile";
 import { Ways } from "@/components/front/ways/Ways";
 import { InkKey, Noted, Specimen, useInked } from "@/components/front/Specimen";
 import { ASKS, LAST_WORD, SHELF, PLATO_KEPT, PLATO_LATER } from "@/components/front/content";
 import { SAMPLE_ASSISTS, SAMPLE_PLAIN, SILENCE, STORY } from "@shared/sample";
 import { ReaderArticle } from "@/components/reader/ReaderArticle";
-import { minutesForWords } from "@/components/reader/lib";
 import { useAssist } from "@/components/reader/assist/AssistProvider";
 import { useSpeech } from "@/components/reader/useSpeech";
 import { useTheme } from "@/components/ThemeProvider";
@@ -139,7 +138,7 @@ function PlatoReader({ kept, setKept, onSignUp }: { kept: boolean; setKept: (kep
           onMarkOpen={() => a.showToast("In your account this line is kept.", { label: "Remove", run: () => setKept(false) })}
         />
         <p className="after-text">
-          Your own articles get the same help.{" "}
+          What you save gets the same help.{" "}
           <button type="button" className="front-link" onClick={onSignUp}>
             Create an account
           </button>
@@ -249,7 +248,8 @@ function Night() {
 }
 
 interface LandingPageProps {
-  onDemo: () => void;
+  /** With an address, the demo opens at what was saved from there. */
+  onDemo: (url?: string) => void;
   onSignUp: () => void;
   onSignIn: () => void;
 }
@@ -277,10 +277,10 @@ export default function LandingPage({ onDemo, onSignUp, onSignIn }: LandingPageP
             </h1>
             <div className="hero-words">
               <p className="hero-lead">
-                Orchard is a reader for the articles you keep meaning to get to. Claude helps in the margin and leaves the author’s words alone.
+                Orchard keeps the pages, posts, videos and screenshots you mean to come back to. Claude helps in the margin and leaves the author’s words alone.
               </p>
               <div className="hero-actions">
-                <button type="button" className="front-button" onClick={onDemo} data-testid="button-demo">
+                <button type="button" className="front-button" onClick={() => onDemo()} data-testid="button-demo">
                   Open the demo
                 </button>
                 <button type="button" className="front-link" onClick={onSignUp} data-testid="button-get-started">
@@ -290,7 +290,7 @@ export default function LandingPage({ onDemo, onSignUp, onSignIn }: LandingPageP
               <InkKey />
             </div>
           </div>
-          <Stack />
+          <Pile onOpen={(saved) => onDemo(saved.url)} />
         </section>
 
         <section id="try" className="try" aria-label="Try the reader">
@@ -305,25 +305,28 @@ export default function LandingPage({ onDemo, onSignUp, onSignIn }: LandingPageP
 
         <section className="saving" aria-labelledby="saving-title">
           <div>
-            <h2 id="saving-title">Start with one article.</h2>
+            <h2 id="saving-title">Start with one link.</h2>
             <button type="button" className="front-button" onClick={onSignUp}>
               Create an account
             </button>
             <Specimen className="sleeve" />
           </div>
           <div className="saving-body">
-            <h3 className="shelf-label">An example shelf</h3>
+            <h3 className="shelf-label">What’s in the demo</h3>
             <ul className="shelf">
               {SHELF.map((piece) => (
                 <li key={piece.title}>
                   <span className="shelf-title">{piece.title}</span>
                   <span className="shelf-by">
-                    {piece.by} · {minutesForWords(piece.words)} min
+                    {piece.from}
                   </span>
-                  <span className={piece.at === "Not opened yet" ? "shelf-at" : "shelf-at is-open"}>{piece.at}</span>
+                  <span className="shelf-at">{piece.at}</span>
                 </li>
               ))}
             </ul>
+            <button type="button" className="front-link" onClick={() => onDemo()}>
+              Open the demo
+            </button>
           </div>
           <Ways />
         </section>

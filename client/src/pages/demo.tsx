@@ -6,6 +6,17 @@ import "@/components/front/front.css";
 import { FrontBar } from "@/components/front/FrontBar";
 import { useTheme } from "@/components/ThemeProvider";
 import { openDemo } from "@/hooks/use-auth";
+import type { ItemSummary } from "@shared/schema";
+
+/** The save the front page was asked to open, if it named one. */
+async function find(): Promise<string | undefined> {
+  const url = new URLSearchParams(window.location.search).get("open");
+  if (!url) return undefined;
+  const items = await fetch("/api/items", { credentials: "include" })
+    .then((r) => (r.ok ? (r.json() as Promise<ItemSummary[]>) : []))
+    .catch(() => []);
+  return items.find((item) => item.url === url)?.id;
+}
 
 /** Opens the demo and goes to its library. Somebody already signed in goes to their own. */
 export default function DemoPage() {
@@ -24,8 +35,10 @@ export default function DemoPage() {
   useEffect(() => {
     let live = true;
     setProblem(null);
-    openDemo(queryClient).then(
-      () => live && go("/", { replace: true }),
+    openDemo(queryClient)
+      .then(find)
+      .then(
+      (id) => live && go(id ? `/read/${id}` : "/", { replace: true }),
       (error: Error) => live && setProblem(error.message),
     );
     return () => {
