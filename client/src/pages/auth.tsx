@@ -138,6 +138,11 @@ export default function AuthPage({ mode, onMode, onBack }: AuthPageProps) {
               {isNew ? "Sign in" : "Create an account"}
             </button>
           </p>
+          {isNew && (
+            <p className="auth-privacy">
+              What Orchard keeps, and who sees it: <a href="/privacy">Privacy</a>.
+            </p>
+          )}
         </div>
         <Specimen />
       </main>
