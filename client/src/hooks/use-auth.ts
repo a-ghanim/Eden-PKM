@@ -67,9 +67,11 @@ async function logoutFn(): Promise<void> {
 }
 
 /** Somebody else is here now: nothing fetched for the last person stays, and their own is fetched. */
-function arrived(queryClient: QueryClient, user: SafeUser | null) {
+async function arrived(queryClient: QueryClient, user: SafeUser | null) {
+  // An older "who is this?" may still be on its way, and its answer would undo this one.
+  await queryClient.cancelQueries({ queryKey: ["/api/auth/user"] });
   queryClient.setQueryData(["/api/auth/user"], user);
-  queryClient.resetQueries({ predicate: (q) => !String(q.queryKey[0]).startsWith("/api/auth/") });
+  void queryClient.resetQueries({ predicate: (q) => !String(q.queryKey[0]).startsWith("/api/auth/") });
 }
 
 let opening: Promise<SafeUser> | null = null;
@@ -86,7 +88,7 @@ export async function openDemo(queryClient: QueryClient): Promise<void> {
       return response.json() as Promise<SafeUser>;
     })
     .finally(() => (opening = null));
-  arrived(queryClient, await opening);
+  await arrived(queryClient, await opening);
 }
 
 export function useAuth() {
