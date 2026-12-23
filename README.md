@@ -9,7 +9,7 @@ Live at https://orchard-reader.pages.dev
 ## Tech Stack
 
 - **Frontend:** React 18, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion, D3.js
-- **Hosting:** the reader on Cloudflare Pages; the API is Express 5 inside a Cloudflare Durable Object (Workers runtime, `nodejs_compat`)
+- **Hosting:** one Cloudflare Worker, deployed with `cf`; the API is Express 5 inside a Cloudflare Durable Object (Workers runtime, `nodejs_compat`)
 - **Database:** the Durable Object's own SQLite, through Drizzle ORM
 - **AI:** Anthropic Claude API (summaries, tagging, connections, chat, Ask)
 - **Auth:** Passport.js with local strategy (email/password)
@@ -44,24 +44,37 @@ cp .dev.vars.example .dev.vars   # then fill in SESSION_SECRET (and ANTHROPIC_AP
 npm run dev
 ```
 
-`npm run dev` runs the API under `wrangler dev` on port 8797, with a local SQLite database in
-`.wrangler/`, and the reader under Vite on port 5000, which forwards `/api` to the API. Open
-[http://localhost:5000](http://localhost:5000), create an account, and start saving.
+`npm run dev` (`cf dev`) runs the reader and the API together on the Workers runtime, with a local
+SQLite database in `.cloudflare/`. Open [http://localhost:5000](http://localhost:5000), create an
+account, and start saving.
 
 After a change to `shared/models/`, write the migration with `npm run db:generate`. It runs by
 itself the next time the Durable Object starts.
 
 ## Deploying
 
-Two parts, both on the Workers free plan, the same way 1-Lab runs:
+```bash
+npm run deploy   # cf deploy
+```
 
-- **`orchard-reader`**, a Pages project (`pages/`): the built reader from `dist/public`. Its one
-  function forwards `/api/*` to the API through a service binding.
-- **`orchard-api`**, a Worker (`wrangler.jsonc`): rate limits each visitor, then hands the request
-  to the Durable Object, which runs Express next to its SQLite. It has no public address of its own.
+One Worker, `orchard-api` (`cloudflare.config.ts`), on the Workers free plan: it serves the built
+reader as static assets, and for `/api/*` it rate limits each visitor and hands the request to the
+Durable Object, which runs Express next to its SQLite.
+
+### The public address
+
+`orchard-reader.pages.dev` belongs to a Pages project that only forwards to the Worker
+(`pages/_worker.js`, through the service binding `API`). It doesn't change when Orchard does. To put
+it up again:
+
+```bash
+cf pages deployments create orchard-reader --branch main --manifest '{}' --worker-js pages/_worker.js
+```
+
+### Claude
 
 Claude is reached through Workload Identity Federation, so no API key is stored anywhere. The
-`CLAUDE` binding in `wrangler.jsonc` swaps the Worker's own short-lived Cloudflare token for an
+`CLAUDE` binding in `cloudflare.config.ts` swaps the Worker's own short-lived Cloudflare token for an
 Anthropic one on each call, and `server/ai.ts` hands it to the SDK. On the Anthropic side
 (Console, Keys, Workload identity) three things trust it:
 
@@ -70,29 +83,29 @@ Anthropic one on each call, and `server/ai.ts` hands it to the SDK. On the Anthr
   `claims.execution == "deployed"`, the Default workspace, scope `workspace:inference` only;
 - the service account `orchard-api`, which the rule signs in as.
 
-`wrangler deploy` prints the issuer and subject the rule must match. Previews and `wrangler dev`
+`cf deploy` prints the issuer and subject the rule must match. Previews and `cf dev`
 can't use the binding (their tokens carry another subject, and there is no local signer), so
 local development reads `ANTHROPIC_API_KEY` from `.dev.vars` instead.
 
-```bash
-openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET   # once
-npm run deploy                                                  # API, then the reader
-```
+### Secrets
+
+`cf workers secrets update <NAME> --worker orchard-api` asks for the value and hides it as you type.
 
 ## Environment Variables
 
 | Variable | Description |
 |---|---|
 | `SESSION_SECRET` | Signs session cookies (generate with `openssl rand -hex 32`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google"; it stays hidden without them |
 | `ANTHROPIC_API_KEY` | Local development only: the WIF binding has no local signer |
 
-Locally they live in `.dev.vars`. In production `SESSION_SECRET` is a Worker secret and Claude uses the binding.
+Locally they live in `.dev.vars`. In production the first three are Worker secrets and Claude uses the binding.
 
 ## Project Structure
 
 ```
-├── client/              # React frontend (built to dist/public)
-├── pages/               # The Pages project: forwards /api to orchard-api
+├── client/              # React frontend
+├── pages/               # The public address: forwards to orchard-api
 ├── server/
 │   ├── worker.ts        # Worker entry: rate limit, then the Durable Object
 │   ├── app.ts           # The Express app
@@ -102,7 +115,7 @@ Locally they live in `.dev.vars`. In production `SESSION_SECRET` is a Worker sec
 │   └── auth/            # passport-local, sessions in SQLite
 ├── shared/              # Shared types and Drizzle models
 ├── drizzle/             # SQLite migrations
-└── wrangler.jsonc
+└── cloudflare.config.ts
 ```
 
 ## License
