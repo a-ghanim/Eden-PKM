@@ -39,9 +39,11 @@ export function InkKey() {
 export function Specimen({ className = "specimen" }: { className?: string }) {
   return (
     <figure className={className}>
-      <div className="heap" aria-hidden="true">
+      <div className="heap">
         {[VIDEO, POST, PAGE].map((saved) => (
-          <Row key={saved.title} saved={saved} />
+          <a key={saved.title} href={saved.url} target="_blank" rel="noopener noreferrer">
+            <Row saved={saved} />
+          </a>
         ))}
       </div>
       <blockquote>“An orchard carried in a sleeve.”</blockquote>

@@ -2,6 +2,9 @@ import type { Kind } from "@shared/schema";
 
 export type Shape = "page" | "video" | "post" | "picture" | "file";
 
+/** Where a thing really is. Nothing lies on the front page that can't be opened. */
+export type Address = `http${string}`;
+
 /** Something saved, drawn the way it looks where it came from. All of them are real; what the demo holds is `inDemo`. */
 export interface Saved {
   shape: Shape;
@@ -9,7 +12,7 @@ export interface Saved {
   title: string;
   /** Where it is from, as the library says it. */
   from: string;
-  url: string;
+  url: Address;
   /** What it is, said when it is picked up. */
   line: string;
   what: string;
@@ -91,7 +94,7 @@ export const FILE: Saved = {
   kind: "article",
   title: "cyborgs.pdf",
   from: "438 KB",
-  url: "",
+  url: "https://web.mit.edu/digitalapollo/Documents/Chapter1/cyborgs.pdf",
   line: "The paper that gave us the word cyborg.",
   what: "A PDF · Clynes and Kline, 1960",
   inDemo: false,

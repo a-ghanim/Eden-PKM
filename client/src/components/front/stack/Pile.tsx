@@ -92,7 +92,7 @@ function arrange(layer: HTMLElement, ground: HTMLElement, words: HTMLElement, th
   return { places, bounds: { left: 0, right: outer.width, top: -layer.offsetTop, floor }, ceiling: over ? words.getBoundingClientRect().bottom - outer.top + 4 : -Infinity };
 }
 
-/** Everything saved and not yet opened. Press one to hear what it is, or put it somewhere else. */
+/** Everything saved and not yet opened. Press one to hear what it is, again to open it, or put it somewhere else. */
 export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
   const heaps = useHeaps();
   const [hand, setHand] = useState(() => deal());
@@ -114,14 +114,16 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
     setOpen(all[i]);
     drag.current?.raise(i);
   };
+  /** One press says what it is, a second opens it. */
+  const press = (i: number) => (all[i] === open ? void window.open(open.url, "_blank", "noopener,noreferrer") : show(i));
   const lucky = () => {
     setHand(deal(hand));
     setOpen(null);
   };
 
   /** The hands are set up once; what they do always speaks of what lies there now. */
-  const now = useRef({ show, tie: (_: Place[]) => {} });
-  now.current.show = show;
+  const now = useRef({ press, tie: (_: Place[]) => {} });
+  now.current.press = press;
   lay.current = (everything) => {
     const els = things.current.slice(0, all.length).filter((el): el is HTMLDivElement => el !== null);
     if (!drag.current || !layer.current || !ground.current || !words.current) return;
@@ -149,7 +151,7 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
     const start = async () => {
       await Promise.all([document.fonts?.load("500 24px Newsreader"), document.fonts?.load("400 16px 'IBM Plex Sans'")]).catch(() => {});
       if (!live || !layer.current) return;
-      drag.current = startDrag(layer.current, (i) => now.current.show(i), (places) => now.current.tie(places), () => setMoved(true));
+      drag.current = startDrag(layer.current, (i) => now.current.press(i), (places) => now.current.tie(places), () => setMoved(true));
       width = layer.current.clientWidth;
       lay.current(true);
       setReady(true);
@@ -188,16 +190,15 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
             )}
           </p>
           <div>
-            {open?.inDemo ? (
+            {open && (
+              <a className="front-link" href={open.url} target="_blank" rel="noopener noreferrer">
+                Open the original
+              </a>
+            )}
+            {open?.inDemo && (
               <button type="button" className="front-link" onClick={() => onOpen(open)}>
-                {open.shape === "page" ? "Read" : "Open"} it in the demo
+                See it in the demo
               </button>
-            ) : (
-              open?.url && (
-                <a className="front-link" href={open.url} target="_blank" rel="noopener noreferrer">
-                  Open the original
-                </a>
-              )
             )}
             <button type="button" className="front-link" onClick={() => show(turn.current++ % all.length)}>
               {open ? "Next" : "Pick one"}
