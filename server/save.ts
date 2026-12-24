@@ -73,7 +73,7 @@ async function findConnectionsWithAI(userId: string, newItem: { title: string; s
           content: `New: "${newItem.title}" [${newItem.tags.join(",")}]
 Items:\n${itemList}
 
-JSON: {"connections":{"id":"one plain sentence on what ties the two together"}} max 3, only real ties`,
+JSON: {"connections":{"id":"one plain sentence of at most 18 words on what ties the two together"}} max 3, only real ties`,
         },
       ],
     });

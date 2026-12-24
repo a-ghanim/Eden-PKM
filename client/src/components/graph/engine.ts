@@ -87,7 +87,7 @@ export function library(items: Save[]): Library {
   const hold = (id: string, words: string[], score: number) => {
     for (const word of words) {
       if (!key(word)) continue;
-      const idea = ideas.get(key(word)) ?? { name: word.trim(), holders: new Map<string, number>() };
+      const idea = ideas.get(key(word)) ?? { name: word.trim().replace(/^./u, (letter) => letter.toUpperCase()), holders: new Map<string, number>() };
       idea.holders.set(id, Math.max(score, idea.holders.get(id) ?? 0));
       ideas.set(key(word), idea);
     }
