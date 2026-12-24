@@ -1,0 +1,229 @@
+/* What is saved, dealt into worlds: a dot for a save, a circle for what goes together. */
+.graph-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 36px;
+  margin-bottom: 40px;
+  font-size: 16px;
+  color: var(--grey);
+}
+.graph-bar .link {
+  min-height: 44px;
+}
+.lever {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  text-align: start;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lever[data-held] {
+  cursor: grabbing;
+}
+.lever-track {
+  position: relative;
+  width: 24px;
+  height: 68px;
+}
+.lever-track::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 0 11px;
+  width: 2px;
+  background: var(--field);
+}
+.lever-track i {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink1);
+  transition: translate 180ms ease-out;
+}
+.lever:hover:not([data-held]) .lever-track i {
+  translate: 0 4px !important;
+}
+.lever[data-held] .lever-track i {
+  transition: none;
+}
+.lever b {
+  display: block;
+  font-weight: 500;
+  color: var(--ink1);
+}
+
+.worlds {
+  position: relative;
+}
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Only what is in it can be pressed, not the room around it. */
+  pointer-events: none;
+}
+.world[data-held] {
+  z-index: 2;
+}
+.world-room {
+  display: flex;
+  align-items: flex-end;
+}
+.world-disc {
+  position: relative;
+  border-radius: 50%;
+  background: var(--shade);
+  pointer-events: auto;
+  cursor: grab;
+  transition: background-color 120ms;
+}
+.world[data-held] .world-disc {
+  cursor: grabbing;
+  background: color-mix(in srgb, var(--ink1) 11%, transparent);
+}
+.world[data-target] .world-disc {
+  background: color-mix(in srgb, var(--ink1) 24%, var(--paper));
+}
+.dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+}
+.world[data-held] .dot {
+  cursor: inherit;
+}
+.dot:focus-visible {
+  outline-offset: 0;
+}
+.dot i {
+  border-radius: 50%;
+  background: var(--ink1);
+  transition: scale 120ms ease-out;
+}
+/* The saves written out in words are ringed, so the words and their dots read as one. */
+.dot[data-said] i {
+  outline: 1.5px solid var(--grey);
+  outline-offset: 2.5px;
+}
+.dot[data-lit] i {
+  scale: 1.45;
+}
+
+.world-words {
+  position: absolute;
+  pointer-events: auto;
+}
+/* Dropped over another world's words, its own stay readable. */
+.world[data-moved] .world-words {
+  width: fit-content !important;
+  background: var(--paper);
+}
+.world-words h2 {
+  margin-bottom: 8px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink2);
+}
+.world-words h2:focus {
+  outline: none;
+}
+.world-words small {
+  margin-inline-start: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--grey);
+}
+.world-words a {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.world-words a:hover,
+.world-words a[data-lit] {
+  text-decoration-color: currentColor;
+}
+.world-core {
+  -webkit-line-clamp: 2;
+  margin-bottom: 8px;
+  font: 500 25px/1.15 var(--serif);
+  letter-spacing: -0.015em;
+  color: var(--ink1);
+}
+.world-near {
+  -webkit-line-clamp: 1;
+  margin-block: 6px;
+  font: 400 17px/1.35 var(--serif);
+  color: var(--grey);
+}
+.world-near[data-tied],
+.world-near:hover,
+.world-near[data-lit] {
+  color: var(--ink1);
+}
+.world-why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.world-does {
+  display: flex;
+  gap: 22px;
+  font-size: 15px;
+}
+.world-does .link {
+  min-height: 44px;
+}
+.world-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: max-content;
+  max-width: min(300px, 100%);
+  padding: 7px 11px;
+  border: 1px solid var(--rule-strong);
+  background: var(--sheet);
+  font: 500 16px/1.25 var(--serif);
+  color: var(--ink1);
+  pointer-events: none;
+}
+.graph-save {
+  width: min(320px, calc(100vw - 24px));
+}
+.graph-save p {
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.graph-save p span {
+  display: block;
+  font-size: 14px;
+  color: var(--grey);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lever-track i,
+  .world-disc,
+  .dot i {
+    transition: none;
+  }
+}

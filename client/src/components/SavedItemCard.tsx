@@ -72,7 +72,7 @@ function from(item: ItemSummary): string {
 }
 
 /** A post is what it says, so its words take the title's place. */
-const words = (item: ItemSummary) => (kindOf(item) === "post" && item.summary ? item.summary : item.title);
+export const words = (item: ItemSummary) => (kindOf(item) === "post" && item.summary ? item.summary : item.title);
 
 /**
  * One save, looking like what it is: a page with its address, a video in its player, a post with who said it. They are the
