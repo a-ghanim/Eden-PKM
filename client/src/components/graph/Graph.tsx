@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { flushSync } from "react-dom";
+import { useLocation } from "wouter";
+import type { ItemSummary } from "@shared/schema";
+import { partLang } from "@/components/reader/lib";
+import { openReader } from "@/lib/nav";
 import { useEden } from "@/lib/store";
-import { SavedSmall, words as says } from "@/components/SavedItemCard";
+import { SavedSmall, from as source, words as says } from "@/components/SavedItemCard";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { another, library, reach, why } from "./engine";
 import { circle, current, dealt, isMoved, joined, parted, shape as shapeOf, tidied, where, type Field, type World as WorldOf } from "./field";
@@ -59,6 +63,10 @@ export function Graph() {
 
   const [lit, setLit] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  /** Every save of one world, or those in none, written out. */
+  const [all, setAll] = useState<{ name: string; ids: string[] } | null>(null);
+  /** The worlds as they lay before the lever was pulled. */
+  const [before, setBefore] = useState<Field | null>(null);
   const dot = useRef<HTMLElement | null>(null);
   const [joining, setJoining] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -68,19 +76,20 @@ export function Graph() {
   const change = useCallback((next: Field, words: string, focus?: number) => {
     const root = stage.current!;
     const spots = () => new Map(Array.from(root.querySelectorAll<HTMLElement>("[data-dot]"), (el) => [el.dataset.dot!, el.getBoundingClientRect()]));
-    const before = spots();
+    const old = spots();
     flushSync(() => {
       setField(next);
       setJoining(null);
       setOver(null);
       setOpen(null);
+      setAll(null);
       setLit(null);
       setSaid(words);
     });
     if (focus !== undefined) root.querySelector<HTMLElement>(`#world-${focus}`)?.focus({ preventScroll: true });
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     spots().forEach((now, id) => {
-      const was = before.get(id);
+      const was = old.get(id);
       const el = root.querySelector<HTMLElement>(`[data-dot="${CSS.escape(id)}"]`)!;
       if (!was) el.animate({ opacity: [0, 1] }, { duration: 500, easing: "ease-out" });
       else if (Math.hypot(was.x - now.x, was.y - now.y) > 1) el.animate({ translate: [`${was.x - now.x}px ${was.y - now.y}px`, "0 0"] }, { duration: 650, easing: "cubic-bezier(0.3, 0, 0.1, 1)" });
@@ -90,6 +99,7 @@ export function Graph() {
   const count = (n: number) => `${n} ${n === 1 ? "world" : "worlds"}`;
   const pull = (k: number) => {
     const next = dealt(lib, k, field);
+    setBefore(field);
     change(next, `Dealt again: ${count(next.worlds.length)}`);
   };
   const lay = (a: WorldOf, b: WorldOf) => {
@@ -167,9 +177,19 @@ export function Graph() {
   };
 
   const here = field.worlds.reduce((sum, world) => sum + world.saves.length, 0);
-  const out = items.length - here;
+  const apart = items.filter((item) => !field.worlds.some((world) => world.saves.includes(item.id)));
+  const out = apart.length;
   const height = Math.max(0, ...field.worlds.map((world) => where(shape, world).y + shape.height));
+  const seen = open ?? lit;
+  const kin = seen === null ? undefined : lib.ties.get(seen);
+  const list = (button: HTMLElement, name: string, ids: string[]) => {
+    dot.current = button;
+    setOpen(null);
+    setAll({ name, ids });
+  };
   const label = lit !== null && open === null && byId.has(lit) ? lit : null;
+
+  const ties = open === null ? [] : Array.from(lib.ties.get(open) ?? [], (other) => ({ other, reason: why(lib, open, other) })).filter(({ reason }) => reason).slice(0, 3);
 
   if (!field.worlds.length) {
     return <p className="max-w-[36em] text-[17px] text-quiet">{items.length ? "Nothing here goes together yet. Save a few more things and they gather here by what they share." : "Save a few things and they gather here by what they share."}</p>;
@@ -179,6 +199,23 @@ export function Graph() {
       <div className="graph-bar">
         {more && <Lever count={field.worlds.length} fewest={fewest} most={most} onPull={pull} />}
         {out > 0 && <p>{more ? `${here} of your ${items.length} saves are in these worlds.` : `${out === 1 ? "One save doesn’t" : `${out} saves don’t`} go with anything yet.`}</p>}
+        {out > 0 && (
+          <button type="button" className="link" aria-haspopup="dialog" onClick={(e) => list(e.currentTarget, "In none of these worlds", apart.map((item) => item.id))}>
+            {out === 1 ? "See the other one" : `See the other ${out}`}
+          </button>
+        )}
+        {before && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setBefore(null);
+              change(before, "The worlds are back as they were");
+            }}
+          >
+            Put back
+          </button>
+        )}
         {isMoved(field) && (
           <button type="button" className="link" onClick={() => change(tidied(field), "Tidied up")}>
             Tidy up
@@ -188,14 +225,15 @@ export function Graph() {
       <p role="status" className="sr-only">
         {said}
       </p>
-      <Popover open={open !== null} onOpenChange={(on) => !on && setOpen(null)}>
+      <Popover open={open !== null || all !== null} onOpenChange={(on) => !on && (setOpen(null), setAll(null))}>
         <PopoverAnchor virtualRef={dot as React.RefObject<HTMLElement>} />
         <div ref={stage} className="worlds" style={{ height }} onClickCapture={(e) => moved.current && (e.preventDefault(), e.stopPropagation())}>
           {width > 0 &&
             field.worlds.map((world) => (
               <World
                 key={world.id}
-                {...{ world, shape, lib, lit }}
+                {...{ world, shape, lib, kin }}
+                lit={seen}
                 biggest={field.biggest}
                 items={byId}
                 target={over === world.id}
@@ -204,8 +242,10 @@ export function Graph() {
                 onLight={setLit}
                 onOpen={(id, el) => {
                   dot.current = el;
+                  setAll(null);
                   setOpen(id);
                 }}
+                onAll={(button) => list(button, world.names.join(" + "), world.saves)}
                 onGrab={grab}
                 onJoin={() => press(world)}
                 onSplit={() => part(world)}
@@ -216,19 +256,48 @@ export function Graph() {
         {open !== null && byId.has(open) && (
           <PopoverContent className="graph-save" side={shape.cols === 1 ? "bottom" : "right"} collisionPadding={12} sideOffset={10} aria-label={byId.get(open)!.title} onCloseAutoFocus={(e) => (e.preventDefault(), dot.current?.isConnected && dot.current.focus({ preventScroll: true }))}>
             <SavedSmall item={byId.get(open)!} />
-            {Array.from(lib.ties.get(open)!, (other) => ({ other, reason: why(lib, open, other) }))
-              .filter(({ reason }) => reason)
-              .slice(0, 3)
-              .map(({ other, reason }) => (
-                <p key={other}>
-                  <span dir="auto">{says(byId.get(other)!)}</span>
-                  {reason}
-                </p>
+            {ties.length > 0 && <h3>Goes with</h3>}
+            {ties.map(({ other, reason }) => (
+              <p key={other}>
+                <SaveLink item={byId.get(other)!} />
+                {reason}
+              </p>
+            ))}
+          </PopoverContent>
+        )}
+        {open === null && all && (
+          <PopoverContent className="graph-save" align="start" collisionPadding={12} sideOffset={6} aria-label={all.name} onCloseAutoFocus={(e) => (e.preventDefault(), dot.current?.isConnected && dot.current.focus({ preventScroll: true }))}>
+            <ul className="graph-all">
+              {all.ids.map((id) => byId.get(id)).filter((item) => item !== undefined).map((item) => (
+                <li key={item.id}>
+                  <SaveLink item={item} />
+                  <bdi>{source(item)}</bdi>
+                </li>
               ))}
+            </ul>
           </PopoverContent>
         )}
       </Popover>
     </div>
+  );
+}
+
+/** A save by its name, for where its look is already on the page. */
+function SaveLink({ item }: { item: ItemSummary }) {
+  const [, setLocation] = useLocation();
+  return (
+    <a
+      href={`/read/${item.id}`}
+      dir="auto"
+      lang={partLang(says(item))}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        openReader(setLocation, item.id);
+      }}
+    >
+      {says(item)}
+    </a>
   );
 }
 

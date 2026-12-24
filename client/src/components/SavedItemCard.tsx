@@ -64,7 +64,7 @@ function address(item: ItemSummary): string {
 }
 
 /** Where it came from, in the words of its kind. */
-function from(item: ItemSummary): string {
+export function from(item: ItemSummary): string {
   const file = fileName(item);
   if (file) return file;
   if (kindOf(item) === "article") return address(item);

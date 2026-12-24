@@ -62,7 +62,7 @@ export function Lever({ count, fewest, most, onPull }: LeverProps) {
         <b>Deal again</b>
         <span>
           {next} {next === 1 ? "world" : "worlds"}
-          {count < most && down <= 4 && ". Pull further for more"}
+          {fewest < most && down <= 4 && ". Pull to pick how many"}
         </span>
       </span>
     </button>

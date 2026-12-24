@@ -187,10 +187,10 @@ export function place<G extends Group>(lib: Library, groups: G[], ids = lib.ids)
     best.saves.push(id);
     taken.add(id);
   }
-  const names = new Set(out.flatMap((group, i) => (group.saves.length === groups[i].saves.length ? group.names : [])));
+  const names = namesOf(out.filter((group, i) => group.saves.length === groups[i].saves.length));
   return out.map((group, i) => {
     if (group.saves.length === groups[i].saves.length) return group;
-    const name = nameOf(lib, group.saves, [], names) ?? group.names[0];
+    const name = nameOf(lib, group.saves, [], names) || group.names[0];
     names.add(name);
     return { ...group, saves: ordered(lib, group.saves), names: [name] };
   });
@@ -256,7 +256,7 @@ export function join(lib: Library, a: Group, b: Group): Group {
 export const canSplit = (group: Group) => !!group.from || group.saves.length >= SPLITS;
 
 /** Two worlds out of one: the two it was joined from, or the saves parted by which of two far-apart saves they sit nearer. */
-export function split(lib: Library, group: Group): [Group, Group] {
+export function split(lib: Library, group: Group, others: Group[] = []): [Group, Group] {
   if (group.from) return group.from;
   const vec = (id: string) => lib.vec.get(id)!;
   const saves = group.saves;
@@ -274,21 +274,30 @@ export function split(lib: Library, group: Group): [Group, Group] {
     cb = centroid(lib, sides[1]);
   }
   const [a, b] = sides.map((side) => ordered(lib, side));
-  const [na, nb] = [nameOf(lib, a, b), nameOf(lib, b, a)];
+  // Each half takes a name no other world has. Only when the library runs out of ideas do both keep the old one.
+  const names = namesOf(others);
+  const na = nameOf(lib, a, b, names) || group.names[0];
+  names.add(na);
   return [
-    { saves: a, names: na ? [na] : group.names },
-    { saves: b, names: nb && nb !== na ? [nb] : group.names },
+    { saves: a, names: [na] },
+    { saves: b, names: [nameOf(lib, b, a, names) || group.names[0]] },
   ];
+}
+/** Every name in use, and those a joined world gives back when it is taken apart. */
+function namesOf(groups: Group[]): Set<string> {
+  return new Set(groups.flatMap((group) => [...group.names, ...(group.from ? namesOf(group.from) : [])]));
 }
 /** What some saves are about: the idea most of them hold and the others mostly don't. */
 function nameOf(lib: Library, saves: string[], others: string[], but?: Set<string>): string | null {
   let best: string | null = null;
-  let top = 0;
+  let top = -Infinity;
   lib.ideas.forEach(({ name, holders }) => {
     if (but?.has(name)) return;
     const mine = saves.reduce((sum, id) => sum + (holders.get(id) ?? 0) / 3, 0);
     const theirs = others.length ? others.filter((id) => holders.has(id)).length / others.length : 0;
-    const score = mine <= 1 ? 0 : mine / saves.length - theirs;
+    if (!mine) return;
+    // An idea only one of them holds is the last resort.
+    const score = mine / saves.length - theirs - (mine <= 1 ? 2 : 0);
     if (score > top) [best, top] = [name, score];
   });
   return best;
@@ -299,11 +308,13 @@ export function why(lib: Library, a: string, b: string): string | undefined {
   return lib.save.get(a)?.connectionReasons?.[b] ?? lib.save.get(b)?.connectionReasons?.[a];
 }
 
-/** What ties one side of a joined world to the other: two saves, and the reason Claude gave for them. */
-export function bridge(lib: Library, group: Group): { pair: [string, string]; reason: string } | undefined {
-  if (!group.from) return undefined;
-  for (const a of group.from[0].saves) for (const b of group.from[1].saves) {
-    const reason = lib.ties.get(a)?.has(b) && why(lib, a, b);
+/**
+ * Two saves that show why a world is one, and the reason Claude gave for them: of a joined world one from each side, of any
+ * other the two nearest its middle.
+ */
+export function bond(lib: Library, { from, saves }: Group): { pair: [string, string]; reason: string } | undefined {
+  for (const a of from ? from[0].saves : saves) for (const b of from ? from[1].saves : saves) {
+    const reason = a !== b && lib.ties.get(a)?.has(b) && why(lib, a, b);
     if (reason) return { pair: [a, b], reason };
   }
   return undefined;

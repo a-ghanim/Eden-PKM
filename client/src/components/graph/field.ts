@@ -63,8 +63,8 @@ export function joined(lib: Library, field: Field, a: World, b: World): Field {
 /** A world in two. What was joined goes back to where it lay. Otherwise one half stays and the other takes the first free place. */
 export function parted(lib: Library, field: Field, world: World): Field {
   if (!canSplit(world)) return field;
-  const [a, b] = split(lib, world);
   const rest = field.worlds.filter((other) => other !== world);
+  const [a, b] = split(lib, world, rest);
   const id = highest(field);
   const stay = { cell: world.cell, at: world.at };
   const open = (home: { cell: number; at: Spot }) => !!home.at || !rest.some((other) => other.cell === home.cell && !other.at);
@@ -82,7 +82,7 @@ const STEP = 17;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const GAP = 32;
 /** The words of a world take this much height, whatever they say, so worlds in a row line up. */
-export const WORDS = 206;
+export const WORDS = 272;
 export const radius = (saves: number) => STEP * Math.sqrt(saves) + 26;
 
 export interface Shape {
@@ -95,6 +95,8 @@ export interface Shape {
   disc: number;
   /** The words lie beside the circle rather than under it. */
   beside: boolean;
+  /** With one world under another, its name comes first and takes this much height over the circle. */
+  head: number;
 }
 
 export function shape(width: number, field: Field): Shape {
@@ -105,7 +107,8 @@ export function shape(width: number, field: Field): Shape {
   const beside = room >= 500;
   const cell = Math.min(room, 760);
   const disc = Math.min(beside ? 290 : 250, beside ? cell * 0.45 : cell * 0.72, 2 * radius(Math.min(MOST, field.biggest)) * 2.4);
-  return { width, cols, cell, disc, beside, height: beside ? Math.max(disc, WORDS) + 40 : disc + 18 + WORDS + 34 };
+  const head = cols === 1 && !beside ? 42 : 0;
+  return { width, cols, cell, disc, beside, head, height: beside ? Math.max(disc, WORDS) + 40 : disc + 18 + WORDS + 34 };
 }
 
 export function where(shape: Shape, world: World): { x: number; y: number } {
@@ -132,6 +135,7 @@ export function circle(shape: Shape, world: World, biggest: number) {
 /** Where a world's words go: beside its circle or under it, and never past the edge of the page. */
 export function wordsAt(shape: Shape, x: number) {
   if (shape.beside && x + shape.cell <= shape.width + 1) return { left: shape.disc + 28, top: 0, width: shape.cell - shape.disc - 28, maxWidth: shape.cell - shape.disc - 28 };
-  const width = Math.min(shape.cell, 420);
-  return { left: Math.min(0, shape.width - x - width), top: shape.disc + 18, width, maxWidth: width };
+  const room = shape.width - x;
+  const width = Math.min(shape.cell, 420, Math.max(room, 236));
+  return { left: Math.min(0, room - width), top: shape.head + shape.disc + 18, width, maxWidth: width };
 }

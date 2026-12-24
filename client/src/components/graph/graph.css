@@ -32,15 +32,14 @@
 .lever-track::before {
   content: "";
   position: absolute;
-  inset: 12px auto 0 11px;
+  inset: 0 auto 0 11px;
   width: 2px;
   background: var(--field);
 }
 .lever-track i {
   position: absolute;
   inset: 0 0 auto;
-  height: 24px;
-  border-radius: 50%;
+  height: 12px;
   background: var(--ink1);
   transition: translate 180ms ease-out;
 }
@@ -79,12 +78,16 @@
   background: var(--shade);
   pointer-events: auto;
   cursor: grab;
+  /* A drag moves the world and never marks the words it passes. */
+  user-select: none;
+  -webkit-user-select: none;
   transition: background-color 120ms;
 }
 .world[data-held] .world-disc {
   cursor: grabbing;
   background: color-mix(in srgb, var(--ink1) 11%, transparent);
 }
+.world[data-joining] .world-disc,
 .world[data-target] .world-disc {
   background: color-mix(in srgb, var(--ink1) 24%, var(--paper));
 }
@@ -115,6 +118,11 @@
 }
 .dot[data-lit] i {
   scale: 1.45;
+}
+/* Claude tied these to the one being looked at. */
+.dot[data-kin] i {
+  outline: 3px solid var(--ink2);
+  outline-offset: 2px;
 }
 
 .world-words {
@@ -148,8 +156,9 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+  text-align: left;
   text-decoration: underline;
-  text-decoration-color: transparent;
+  text-decoration-color: var(--rule-strong);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
 }
@@ -157,22 +166,29 @@
 .world-words a[data-lit] {
   text-decoration-color: currentColor;
 }
+.world-words bdi {
+  display: block;
+  overflow: hidden;
+  font: 400 14px/1.45 var(--sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--grey);
+}
 .world-core {
+  margin-bottom: 10px;
+}
+.world-core a {
   -webkit-line-clamp: 2;
-  margin-bottom: 8px;
   font: 500 25px/1.15 var(--serif);
   letter-spacing: -0.015em;
   color: var(--ink1);
 }
 .world-near {
-  -webkit-line-clamp: 1;
-  margin-block: 6px;
-  font: 400 17px/1.35 var(--serif);
-  color: var(--grey);
+  margin-block: 8px;
 }
-.world-near[data-tied],
-.world-near:hover,
-.world-near[data-lit] {
+.world-near a {
+  -webkit-line-clamp: 1;
+  font: 400 17px/1.45 var(--serif);
   color: var(--ink1);
 }
 .world-why {
@@ -215,9 +231,38 @@
   line-height: 1.45;
   color: var(--ink2);
 }
-.graph-save p span {
-  display: block;
+.graph-save h3 {
+  margin-top: 16px;
   font-size: 14px;
+  color: var(--grey);
+}
+.graph-save h3 + p {
+  margin-top: 4px;
+}
+.graph-save a:not(.saved) {
+  display: block;
+  font: 500 17px/1.35 var(--serif);
+  text-align: left;
+  color: var(--ink1);
+  text-decoration: underline var(--rule-strong) 1px;
+  text-underline-offset: 4px;
+}
+.graph-save a:not(.saved):hover {
+  text-decoration-color: currentColor;
+}
+.graph-all {
+  max-height: min(420px, 60vh);
+  overflow: auto;
+}
+.graph-all li + li {
+  margin-top: 12px;
+}
+.graph-all bdi {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--grey);
 }
 @media (prefers-reduced-motion: reduce) {
