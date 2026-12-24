@@ -14,6 +14,15 @@ export interface Saved {
   line: string;
   what: string;
   inDemo: boolean;
+  /** What its card shows besides the title: a page's address and first words, who made a video and how long it is, who posted and when, a picture. */
+  address?: string;
+  words?: string;
+  by?: string;
+  time?: string;
+  handle?: string;
+  when?: string;
+  src?: string;
+  ratio?: number;
 }
 
 export const PAGE: Saved = {
@@ -25,6 +34,8 @@ export const PAGE: Saved = {
   line: "The first website, back at its original address.",
   what: "A page · CERN",
   inDemo: true,
+  address: "info.cern.ch/hypertext/WWW/TheProject.html",
+  words: "The WorldWideWeb (W3) is a wide-area hypermedia information retrieval initiative aiming to give universal access to a large universe of documents.",
 };
 export const LETTER: Saved = {
   shape: "page",
@@ -35,6 +46,8 @@ export const LETTER: Saved = {
   line: "Machines are evolving faster than we are, says a letter to a newspaper.",
   what: "A page · Samuel Butler, 1863",
   inDemo: true,
+  address: "gutenberg.org/ebooks/6173",
+  words: "Day by day, however, the machines are gaining ground upon us; day by day we are becoming more subservient to them …",
 };
 export const VIDEO: Saved = {
   shape: "video",
@@ -45,6 +58,8 @@ export const VIDEO: Saved = {
   line: "Douglas Engelbart shows the mouse and the link, in 1968.",
   what: "A video · YouTube",
   inDemo: true,
+  by: "Douglas Engelbart, 1968",
+  time: "1:40:52",
 };
 export const POST: Saved = {
   shape: "post",
@@ -55,6 +70,9 @@ export const POST: Saved = {
   line: "Twitter, on the day it began to speak.",
   what: "A post · X, 2006",
   inDemo: true,
+  by: "jack",
+  handle: "@jack",
+  when: "21 March 2006",
 };
 export const PICTURE: Saved = {
   shape: "picture",
@@ -65,6 +83,8 @@ export const PICTURE: Saved = {
   line: "The moth that stopped the Harvard Mark II.",
   what: "A picture · 1947",
   inDemo: true,
+  src: "/demo/first-bug-s.jpg",
+  ratio: 1200 / 949,
 };
 export const FILE: Saved = {
   shape: "file",
@@ -76,6 +96,3 @@ export const FILE: Saved = {
   what: "A PDF · Clynes and Kline, 1960",
   inDemo: false,
 };
-
-/** Two that Claude ties together, and its words on why: the same as in the demo (server/demo/index.ts). */
-export const TIE = { pair: [PAGE, VIDEO] as [Saved, Saved], why: "Engelbart shows links between documents working, two decades before the web." };

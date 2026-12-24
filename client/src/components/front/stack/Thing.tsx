@@ -2,42 +2,41 @@ import type { HTMLAttributes, Ref } from "react";
 import { Globe, Image, FileText, MessageSquare, Play } from "lucide-react";
 import type { Saved, Shape } from "./things";
 
-function Inside({ saved }: { saved: Saved }) {
+function Inside({ saved, onLost }: { saved: Saved; onLost?: () => void }) {
   switch (saved.shape) {
     case "page":
       return (
         <>
-          <span className="t-address">info.cern.ch/hypertext/WWW/TheProject.html</span>
-          <b>World Wide Web</b>
-          <p>
-            The WorldWideWeb (W3) is a wide-area <u>hypermedia</u> information retrieval initiative aiming to give universal access to a large universe of documents.
-          </p>
+          <span className="t-address">{saved.address}</span>
+          <b>{saved.title}</b>
+          <p>{saved.words}</p>
         </>
       );
     case "video":
       return (
         <>
           <b>{saved.title}</b>
-          <span className="t-by">Douglas Engelbart, 1968</span>
+          <span className="t-by">{saved.by}</span>
           <span className="t-play">
             <Play />
           </span>
-          <span className="t-time">1:40:52</span>
+          <span className="t-time">{saved.time}</span>
         </>
       );
     case "post":
       return (
         <>
           <span className="t-who">
-            <i>j</i>
-            <b>jack</b> @jack
+            <i>{saved.by?.[0]}</i>
+            <b>{saved.by}</b>
+            <span>{saved.handle}</span>
           </span>
           <p>{saved.title}</p>
-          <span className="t-when">21 March 2006</span>
+          <span className="t-when">{saved.when}</span>
         </>
       );
     case "picture":
-      return <img src="/demo/first-bug-s.jpg" alt="" draggable={false} />;
+      return <img src={saved.src} style={{ aspectRatio: saved.ratio }} alt="" draggable={false} referrerPolicy="no-referrer" onError={onLost} />;
     case "file":
       return (
         <>
@@ -52,10 +51,11 @@ function Inside({ saved }: { saved: Saved }) {
 }
 
 /** Something saved, as it looks on a screen. */
-export function Thing({ saved, thingRef, ...rest }: { saved: Saved; thingRef?: Ref<HTMLDivElement> } & HTMLAttributes<HTMLDivElement>) {
+/** `onLost`: its picture didn’t come. */
+export function Thing({ saved, thingRef, onLost, ...rest }: { saved: Saved; thingRef?: Ref<HTMLDivElement>; onLost?: () => void } & HTMLAttributes<HTMLDivElement>) {
   return (
     <div ref={thingRef} className={`thing is-${saved.shape}`} {...rest}>
-      <Inside saved={saved} />
+      <Inside saved={saved} onLost={onLost} />
     </div>
   );
 }

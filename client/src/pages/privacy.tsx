@@ -22,6 +22,7 @@ const PARTS: { title: string; says: string[] }[] = [
       "Cloudflare runs Orchard and stores its data. Its technical logs can include the address of a page you save.",
       "The typefaces come from Google Fonts, so your browser asks Google for them. Reading aloud uses your browser’s own voice, and some browsers send the text to their maker to speak it.",
       "A saved video plays from its own site, such as YouTube, which then sees that you’re watching. Orchard asks sites like YouTube and X what a link is when you save one.",
+      "Most pictures on the front page come from Wikimedia Commons, so your browser asks Wikimedia for them.",
       "Orchard doesn’t sell your data, show ads or use trackers.",
     ],
   },
