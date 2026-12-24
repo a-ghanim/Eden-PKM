@@ -11,8 +11,11 @@ export type AuthMode = "sign-in" | "sign-up";
 
 interface AuthPageProps {
   mode: AuthMode;
+  /** They came for a page inside, which opens once they are in. */
+  asked?: boolean;
   onMode: (mode: AuthMode) => void;
   onBack: () => void;
+  onDemo?: () => void;
 }
 
 /** Why Google sent someone back without signing them in (server/auth/google.ts). */
@@ -38,7 +41,7 @@ function GoogleMark() {
   );
 }
 
-export default function AuthPage({ mode, onMode, onBack }: AuthPageProps) {
+export default function AuthPage({ mode, asked, onMode, onBack, onDemo }: AuthPageProps) {
   const { login, register } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -83,6 +86,7 @@ export default function AuthPage({ mode, onMode, onBack }: AuthPageProps) {
           <h1 ref={heading} tabIndex={-1}>
             {isNew ? "Create an account" : "Sign in"}
           </h1>
+          {asked && <p className="auth-asked">The page you’re after is inside. It opens right after this.</p>}
           {methods?.google && (
             <>
               <a className="front-button is-line google" href="/api/auth/google" onClick={() => localStorage.setItem(SIGNED_IN_KEY, "1")}>
@@ -138,6 +142,14 @@ export default function AuthPage({ mode, onMode, onBack }: AuthPageProps) {
               {isNew ? "Sign in" : "Create an account"}
             </button>
           </p>
+          {onDemo && (
+            <p className="auth-switch">
+              Just looking?{" "}
+              <button type="button" className="front-link" onClick={onDemo}>
+                Open the demo
+              </button>
+            </p>
+          )}
           {isNew && (
             <p className="auth-privacy">
               What Orchard keeps, and who sees it: <a href="/privacy">Privacy</a>.

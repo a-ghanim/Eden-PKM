@@ -962,6 +962,13 @@ html.dark .night {
 .auth form .front-button {
   margin-top: 24px;
 }
+.auth-asked {
+  margin-bottom: 24px;
+  color: var(--grey);
+}
+.auth-switch + .auth-switch {
+  margin-top: 4px !important;
+}
 .auth-switch {
   margin-top: 16px !important;
   color: var(--grey);
