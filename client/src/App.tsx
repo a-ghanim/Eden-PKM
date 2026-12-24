@@ -1,5 +1,5 @@
 import { SIGNED_IN_KEY } from "@/lib/signedIn";
-import { Redirect, Switch, Route, useLocation } from "wouter";
+import { Redirect, Switch, Route, useLocation, useSearch } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -50,7 +50,7 @@ let frontScroll = 0;
 const WANTED_KEY = "orchard-wanted";
 
 function FrontPage() {
-  const [here, go] = useLocation();
+  const [, go] = useLocation();
   useEffect(() => {
     document.title = "Orchard: read what you save";
   }, []);
@@ -60,27 +60,48 @@ function FrontPage() {
   }, []);
   const open = (path: string) => {
     frontScroll = window.scrollY;
-    if (here === "/" || here === "/landing") sessionStorage.removeItem(WANTED_KEY);
-    else sessionStorage.setItem(WANTED_KEY, here);
+    sessionStorage.removeItem(WANTED_KEY);
     go(path);
   };
-  return <LandingPage onSignUp={() => open("/sign-up")} onSignIn={() => open("/sign-in")} onDemo={(url) => go(url ? `/demo?open=${encodeURIComponent(url)}` : "/demo")} />;
+  return <LandingPage onSignUp={() => open("/sign-up")} onSignIn={() => open("/sign-in")} onDemo={(url) => open(url ? `/demo?open=${encodeURIComponent(url)}` : "/demo")} />;
 }
 
-function AuthRoute({ mode }: { mode: AuthMode }) {
+function AuthRoute({ mode, demo }: { mode: AuthMode; demo?: boolean }) {
   const [, go] = useLocation();
-  return <AuthPage mode={mode} onMode={(next) => go(`/${next}`, { replace: true })} onBack={() => go("/")} />;
+  const wanted = sessionStorage.getItem(WANTED_KEY);
+  const look = () => {
+    // The demo has its own saves, not the one that was asked for.
+    if (wanted?.startsWith("/read/")) sessionStorage.removeItem(WANTED_KEY);
+    go("/demo");
+  };
+  return <AuthPage mode={mode} asked={!!wanted} onMode={(next) => go(`/${next}`, { replace: true })} onBack={() => go("/")} onDemo={demo ? look : undefined} />;
 }
 
-/** What a signed-out visitor sees. */
-function FrontDoor() {
+/** A page behind the sign-in, or a link on its way to being saved. */
+const isInside = (path: string, search: string) => /^\/(search|collections|graph|settings|bookmarklet|read\/.+)$/.test(path) || (path === "/" && new URLSearchParams(search).has("save"));
+
+/** Somebody signed out followed a link to a page inside: they sign in first, and it opens after. */
+function Asked() {
+  const [, go] = useLocation();
+  useEffect(() => {
+    sessionStorage.setItem(WANTED_KEY, window.location.pathname + window.location.search);
+    go("/sign-in", { replace: true });
+  }, [go]);
+  return <Waiting />;
+}
+
+/** What a signed-out visitor sees. Until it is certain that they are signed out, a page inside is not refused. */
+function FrontDoor({ certain }: { certain: boolean }) {
+  const [here] = useLocation();
+  const search = useSearch();
+  if (isInside(here, search)) return certain ? <Asked /> : <Waiting />;
   return (
     <Switch>
       <Route path="/sign-up">
-        <AuthRoute mode="sign-up" />
+        <AuthRoute mode="sign-up" demo />
       </Route>
       <Route path="/sign-in">
-        <AuthRoute mode="sign-in" />
+        <AuthRoute mode="sign-in" demo />
       </Route>
       <Route component={FrontPage} />
     </Switch>
@@ -105,11 +126,11 @@ function AuthenticatedApp() {
   }, [isLoading, isAuthenticated]);
 
   if (isLoading) {
-    if (!localStorage.getItem(SIGNED_IN_KEY)) return <FrontDoor />;
+    if (!localStorage.getItem(SIGNED_IN_KEY)) return <FrontDoor certain={false} />;
     return <Waiting />;
   }
 
-  if (!isAuthenticated) return <FrontDoor />;
+  if (!isAuthenticated) return <FrontDoor certain />;
 
   return (
     <Suspense fallback={<Waiting />}>

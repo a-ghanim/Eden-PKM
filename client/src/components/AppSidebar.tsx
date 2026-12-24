@@ -23,7 +23,7 @@ const row = "group flex min-h-11 w-full items-center justify-between text-start"
 const word = "underline decoration-transparent decoration-1 underline-offset-[6px] transition-colors group-hover:decoration-current group-aria-[current=page]:decoration-current group-aria-[current=page]:decoration-2";
 
 function Place({ title, url, count }: { title: string; url: string; count?: number }) {
-  const [location] = useLocation();
+  const [location, go] = useLocation();
   const here = location === url;
   return (
     <li>
@@ -42,7 +42,7 @@ function Place({ title, url, count }: { title: string; url: string; count?: numb
 
 /** The way around, in words, like the front page. The one big thing in it is the pocket. */
 export function AppSidebar() {
-  const [location] = useLocation();
+  const [location, go] = useLocation();
   const { items, setIsChatOpen } = useEden();
   const { user, logout } = useAuth();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -93,7 +93,7 @@ export function AppSidebar() {
               <Place key={place.url} {...place} />
             ))}
             <li>
-              <button type="button" className={row} onClick={() => logout()} data-testid="button-logout">
+              <button type="button" className={row} onClick={() => (go("/"), logout())} data-testid="button-logout">
                 <span className={word}>{user?.guest ? "Leave the demo" : "Sign out"}</span>
               </button>
             </li>

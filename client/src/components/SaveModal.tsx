@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { X } from "lucide-react";
 import type { SavedItem } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -76,6 +76,16 @@ export function SaveModal() {
     if (taken.length > room) setProblems((now) => [...now, { name: "", problem: `Orchard takes ${MAX_FILES} files at a time. The rest were left out.` }]);
     setFiles([...files, ...taken.slice(0, room)]);
   };
+
+  // The bookmark comes here from a page that doesn't let it save by itself. Nothing is saved until they press Save.
+  const search = useSearch();
+  useEffect(() => {
+    const links = linksIn(new URLSearchParams(window.location.search).get("save") ?? "");
+    if (!links.length) return;
+    setText(links[0]);
+    setOpen(true);
+    go(window.location.pathname, { replace: true });
+  }, [search, go, setOpen]);
 
   // Paste or drop anywhere: the window opens with it already in place.
   const busy = saving !== null;
