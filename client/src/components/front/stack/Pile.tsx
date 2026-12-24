@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Thing } from "./Thing";
-import type { Bounds, Fall, Place, Pose } from "./fall";
+import { startDrag, type Bounds, type Drag, type Place } from "./drag";
 import { FILE, PAGE, PICTURE, POST, TIE, VIDEO, type Saved } from "./things";
 
 /** From left to right, each heap from the bottom up. The two that are tied always lie on top, where the line can be seen. */
@@ -17,23 +17,16 @@ const SLIP = [0, -0.5, 0.7];
 const AIR = 56;
 
 /** Whether a point lies on a thing, or just beside it. */
-function covers(p: Pose, x: number, y: number): boolean {
-  const [dx, dy] = [x - p.x, y - p.y];
-  const [cos, sin] = [Math.cos(p.turn), Math.sin(p.turn)];
-  return Math.abs(dx * cos + dy * sin) < p.w / 2 + 3 && Math.abs(dy * cos - dx * sin) < p.h / 2 + 3;
-}
+const covers = (p: Place, x: number, y: number) => Math.abs(x - p.x) < p.w / 2 + 3 && Math.abs(y - p.y) < p.h / 2 + 3;
 
 /** Where the line may leave a thing, best first, as shares of its size: the top, then the sides. `side` is 1 when the other one is to the right. */
 const EXITS = [[0.3, -0.5], [0, -0.5], [-0.3, -0.5], [0.45, -0.5], [-0.45, -0.5], [0.5, 0], [-0.5, 0], [0.5, -0.35], [-0.5, -0.35]];
 
 /** Claude's line from one thing to the other: out of an edge that can be seen on each, and over, but not through the words above. */
-function wire(a: Pose, b: Pose, all: Pose[], ceiling: number): string {
+function wire(a: Place, b: Place, all: Place[], ceiling: number): string {
   const [l, r] = a.x < b.x ? [a, b] : [b, a];
-  const end = (p: Pose, side: number) => {
-    const spots = EXITS.map(([sx, sy]) => {
-      const [dx, dy] = [sx * side * p.w, sy * p.h];
-      return [p.x + dx * Math.cos(p.turn) - dy * Math.sin(p.turn), p.y + dx * Math.sin(p.turn) + dy * Math.cos(p.turn)];
-    });
+  const end = (p: Place, side: number) => {
+    const spots = EXITS.map(([sx, sy]) => [p.x + sx * side * p.w, p.y + sy * p.h]);
     return spots.find(([x, y]) => !all.some((o) => o !== p && covers(o, x, y))) ?? spots[0];
   };
   const [x1, y1] = end(l, 1);
@@ -57,21 +50,8 @@ function useHeaps(): Saved[][] {
   return small ? SMALL : middle ? MIDDLE : WIDE;
 }
 
-/** Data saver, a slow line, or somebody who asked for less motion: the pile is simply there, and nothing more is fetched. */
-function still(): boolean {
-  const n = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
-  return Boolean(n.connection?.saveData) || /2g|3g/.test(n.connection?.effectiveType ?? "") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-const quiet = () =>
-  new Promise<void>((done) => {
-    const idle = () => ("requestIdleCallback" in window ? window.requestIdleCallback(() => done(), { timeout: 1200 }) : setTimeout(done, 200));
-    if (document.readyState === "complete") idle();
-    else window.addEventListener("load", idle, { once: true });
-  });
-
 /** Works out where everything rests, as large as the room allows. */
-function arrange(layer: HTMLElement, ground: HTMLElement, words: HTMLElement, things: HTMLElement[], heaps: Saved[][]): { places: Place[]; bounds: Bounds } {
+function arrange(layer: HTMLElement, ground: HTMLElement, words: HTMLElement, things: HTMLElement[], heaps: Saved[][]): { places: Place[]; bounds: Bounds; ceiling: number } {
   const outer = layer.getBoundingClientRect();
   const g = ground.getBoundingClientRect();
   // On a wide window the words stand over the low heaps; on a narrow one they are under the ground.
@@ -107,10 +87,11 @@ function arrange(layer: HTMLElement, ground: HTMLElement, words: HTMLElement, th
     });
     edge += wide[i] + gap;
   });
-  return { places, bounds: { left, right: left + g.width, floor, words: over ? words : undefined } };
+  // Anywhere but over the bar at the top, or on a narrow window over the words under the ground.
+  return { places, bounds: { left: 0, right: outer.width, top: -layer.offsetTop, floor }, ceiling: over ? words.getBoundingClientRect().bottom - outer.top + 4 : -Infinity };
 }
 
-/** Everything saved and not yet opened. Press one to hear what it is, or throw it. */
+/** Everything saved and not yet opened. Press one to hear what it is, or put it somewhere else. */
 export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
   const groups = useHeaps();
   const all = groups.flat();
@@ -119,10 +100,11 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
   const words = useRef<HTMLDivElement>(null);
   const things = useRef<(HTMLDivElement | null)[]>([]);
   const line = useRef<SVGPathElement>(null);
-  const fall = useRef<Fall | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const tidy = useRef<() => void>(() => {});
   const turn = useRef(0);
   const [ready, setReady] = useState(false);
-  const [loose, setLoose] = useState(false);
+  const [moved, setMoved] = useState(false);
   const [open, setOpen] = useState<Saved | null>(null);
 
   useEffect(() => {
@@ -130,41 +112,31 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
     let later = 0;
     let width = 0;
     let ceiling = -Infinity;
-    const tie = (poses: Pose[]) => {
-      const [a, b] = TIE.pair.map((saved) => poses[all.indexOf(saved)]);
-      if (a && b) line.current?.setAttribute("d", wire(a, b, poses, ceiling));
+    const tie = (places: Place[]) => {
+      const [a, b] = TIE.pair.map((saved) => places[all.indexOf(saved)]);
+      if (a && b) line.current?.setAttribute("d", wire(a, b, places, ceiling));
     };
-    const lay = () => {
+    const lay = (everything = false) => {
       const els = things.current.filter((el): el is HTMLDivElement => el !== null);
       if (!layer.current || !ground.current || !words.current) return;
-      const { places, bounds } = arrange(layer.current, ground.current, words.current, els, groups);
-      ceiling = bounds.words ? bounds.words.getBoundingClientRect().bottom - layer.current.getBoundingClientRect().top + 4 : -Infinity;
-      if (fall.current) return fall.current.drop(places, bounds);
-      for (const p of places) p.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
-      tie(places.map((p) => ({ ...p, turn: 0 })));
+      const next = arrange(layer.current, ground.current, words.current, els, groups);
+      ceiling = next.ceiling;
+      drag.current?.lay(next.places, next.bounds, everything);
+      if (everything) setMoved(false);
     };
+    tidy.current = () => lay(true);
     const watch = new ResizeObserver(([entry]) => {
       if (!width || entry.contentRect.width === width) return;
       width = entry.contentRect.width;
       window.clearTimeout(later);
-      later = window.setTimeout(lay, 200);
+      later = window.setTimeout(() => lay(), 200);
     });
     const start = async () => {
       await Promise.all([document.fonts?.load("500 24px Newsreader"), document.fonts?.load("400 16px 'IBM Plex Sans'")]).catch(() => {});
-      if (!still()) {
-        await quiet();
-        try {
-          const { startFall } = await import("./fall");
-          if (!live || !layer.current) return;
-          fall.current = startFall(layer.current, (i) => setOpen(all[i]), tie);
-          setLoose(true);
-        } catch {
-          // A newer version of the page went up while this one was open: the pile lies still.
-        }
-      }
       if (!live || !layer.current) return;
+      drag.current = startDrag(layer.current, (i) => show(i), tie, () => setMoved(true));
       width = layer.current.clientWidth;
-      lay();
+      lay(true);
       setReady(true);
       watch.observe(layer.current);
     };
@@ -173,16 +145,15 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
       live = false;
       window.clearTimeout(later);
       watch.disconnect();
-      fall.current?.dispose();
-      fall.current = null;
+      drag.current?.dispose();
+      drag.current = null;
     };
   }, [groups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const partner = open && TIE.pair.includes(open) ? TIE.pair[open === TIE.pair[0] ? 1 : 0] : null;
-  const next = () => {
-    const i = turn.current++ % all.length;
+  const show = (i: number) => {
     setOpen(all[i]);
-    fall.current?.nudge(i);
+    drag.current?.raise(i);
   };
 
   return (
@@ -213,12 +184,12 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
                 {open.shape === "page" ? "Read" : "Open"} it in the demo
               </button>
             )}
-            <button type="button" className="front-link" onClick={next}>
+            <button type="button" className="front-link" onClick={() => show(turn.current++ % all.length)}>
               {open ? "Next" : "Pick one"}
             </button>
-            {loose && (
-              <button type="button" className="front-link" onClick={() => fall.current?.shake()}>
-                Shake
+            {moved && (
+              <button type="button" className="front-link" onClick={() => tidy.current()}>
+                Tidy up
               </button>
             )}
           </div>
@@ -229,7 +200,7 @@ export function Pile({ onOpen }: { onOpen: (saved: Saved) => void }) {
           <path ref={line} data-lit={partner ? true : undefined} />
         </svg>
         {all.map((saved, i) => (
-          <Thing key={saved.title} saved={saved} thingRef={(el) => (things.current[i] = el)} data-picked={open === saved || undefined} data-partner={partner === saved || undefined} onClick={loose ? undefined : () => setOpen(saved)} />
+          <Thing key={saved.title} saved={saved} thingRef={(el) => (things.current[i] = el)} data-picked={open === saved || undefined} data-partner={partner === saved || undefined} />
         ))}
       </div>
     </>

@@ -166,7 +166,7 @@
   pointer-events: auto;
   cursor: grab;
   touch-action: pan-y pinch-zoom;
-  will-change: transform;
+  transition: scale 120ms ease-out;
 }
 /* The layer has the pointer while something is held, so the hand is drawn from there. */
 .pile[data-holding],
@@ -174,7 +174,12 @@
   cursor: grabbing;
 }
 .pile .thing[data-held] {
-  z-index: 1;
+  scale: 1.03;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pile .thing {
+    transition: none;
+  }
 }
 
 /* Claude's lines run behind the things and come out over them. */
