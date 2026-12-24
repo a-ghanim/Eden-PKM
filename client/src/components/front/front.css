@@ -402,13 +402,26 @@
   align-items: flex-start;
   border-bottom: 1px solid var(--rule-strong);
 }
-.heap .saved-row:not(:first-child) {
+.heap a {
+  color: inherit;
+  text-decoration: none;
+}
+.heap a:hover .saved-row,
+.heap a:focus-visible .saved-row {
+  background: var(--ink1);
+  color: var(--paper);
+}
+.heap a:hover .saved-row span,
+.heap a:focus-visible .saved-row span {
+  color: inherit;
+}
+.heap a:not(:first-child) {
   margin-bottom: -1px;
 }
-.heap .saved-row:nth-child(1) {
+.heap a:nth-child(1) {
   margin-inline-start: 4%;
 }
-.heap .saved-row:nth-child(2) {
+.heap a:nth-child(2) {
   margin-inline-start: 11%;
 }
 

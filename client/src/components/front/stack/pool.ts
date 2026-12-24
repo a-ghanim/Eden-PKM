@@ -1,15 +1,15 @@
-import { FILE, LETTER, PAGE, PICTURE, POST, VIDEO, type Saved, type Shape } from "./things";
+import { FILE, LETTER, PAGE, PICTURE, POST, VIDEO, type Address, type Saved, type Shape } from "./things";
 
 /**
  * What can lie on the front page. Every one is real and was checked where it comes from (24 December 2026): the words
  * on a page, what a post says, how long a video is, how large a file is. The pictures are in the public domain.
  */
 
-const page = (title: string, from: string, url: string, line: string, what: string, address: string, words: string): Saved => ({ shape: "page", kind: "article", title, from, url, line, what, address, words, inDemo: false });
+const page = (title: string, from: string, url: Address, line: string, what: string, address: string, words: string): Saved => ({ shape: "page", kind: "article", title, from, url, line, what, address, words, inDemo: false });
 const video = (title: string, id: string, line: string, by: string, time: string): Saved => ({ shape: "video", kind: "video", title, from: "YouTube", url: `https://www.youtube.com/watch?v=${id}`, line, what: "A video · YouTube", by, time, inDemo: false });
 const post = (title: string, by: string, path: string, when: string, line: string): Saved => ({ shape: "post", kind: "post", title, from: `${by} on X`, url: `https://x.com/${path}`, line, what: `A post · X, ${when.slice(-4)}`, by, handle: `@${path.split("/")[0]}`, when, inDemo: false });
 const picture = (title: string, file: string, src: string, ratio: number, line: string, by: string): Saved => ({ shape: "picture", kind: "image", title, from: "Wikimedia Commons", url: `https://commons.wikimedia.org/wiki/File:${file}`, line, what: `A picture · ${by}`, src, ratio, inDemo: false });
-const file = (title: string, from: string, url: string, line: string, by: string): Saved => ({ shape: "file", kind: "article", title, from, url, line, what: `A PDF · ${by}`, inDemo: false });
+const file = (title: string, from: string, url: Address, line: string, by: string): Saved => ({ shape: "file", kind: "article", title, from, url, line, what: `A PDF · ${by}`, inDemo: false });
 
 /** A page and a video that go together, and Claude's words on why. The first is the pair in the demo (server/demo/index.ts). */
 const PAIRS: { page: Saved; video: Saved; why: string }[] = [
