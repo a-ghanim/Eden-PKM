@@ -307,9 +307,16 @@
   color: var(--grey);
 }
 .t-who b {
+  flex: none;
   color: var(--ink1);
 }
+.t-who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .t-who i {
+  flex: none;
   display: grid;
   place-items: center;
   width: 1.9em;
@@ -331,7 +338,7 @@
 .thing.is-picture img {
   display: block;
   width: 100%;
-  aspect-ratio: 1200 / 949;
+  object-fit: cover;
   pointer-events: none;
 }
 .thing.is-file {
@@ -460,7 +467,9 @@
   background: var(--paper);
   box-shadow: 0 0 0 4px var(--paper);
   flex: none;
-  gap: 24px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 24px;
 }
 
 /* ---------- Claude's note over a word ---------- */
@@ -1081,7 +1090,7 @@ html.dark .night {
     height: 60px;
   }
   .hero {
-    padding-block: 20px 556px;
+    padding-block: 20px 632px;
   }
   .pile {
     top: -60px;
@@ -1089,7 +1098,7 @@ html.dark .night {
   .hero-ground {
     left: 4px;
     right: 4px;
-    bottom: 188px;
+    bottom: 264px;
     height: 360px;
   }
   /* Two heaps side by side: each thing is narrower, so its words stay readable. */
@@ -1110,7 +1119,10 @@ html.dark .night {
     width: 14.5em;
   }
   .front .thing.is-video b {
-    font-size: 1.1em;
+    overflow: hidden;
+    padding-inline: 0.7em 0.3em;
+    font-size: 1.05em;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
   .ground-words {

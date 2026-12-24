@@ -55,7 +55,7 @@ Every ink reads at 4.5:1 or better on paper and on a sheet, in both themes. The 
 - **Button**: ink on paper, and the other way round under the pointer. One filled button in view, besides Save; the rest are lines or `.link`.
 - **`.link`**: words that do something. Underlined, always.
 - **`Pick`**: words to choose from. The chosen one has a full underline. No pills, no chips.
-- **`SavedItemCard`**: a save, looking like what it is. The same things as the front page's pile. **`SavedSmall`** is the same save in a row of things that go together. A save is never a bare name in a list.
+- **`SavedItemCard`**: a save, looking like what it is. The same as the cards on the front page, where five are dealt at random from `pool.ts`, each checked at its source. **`SavedSmall`** is the same save in a row of things that go together. A save is never a bare name in a list.
 - **`ItemsReady`**: around anything that speaks about what is saved. It says when the library is loading and when it didn't come.
 - **`Page`**: name, one line about it, what can be done, and the same margins everywhere.
 
