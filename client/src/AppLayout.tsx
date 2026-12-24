@@ -81,7 +81,7 @@ export default function AppLayout() {
         <SidebarInset className="flex flex-col flex-1 bg-background">
           <TopBar />
           <DemoBar />
-          <main id="main" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">
+          <main id="main" tabIndex={-1} className="flex-1 overflow-auto [scrollbar-gutter:stable] focus:outline-none">
             <AppRouter />
           </main>
         </SidebarInset>

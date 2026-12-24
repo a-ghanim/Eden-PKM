@@ -32,7 +32,7 @@ const PIECES: Record<"machines" | "bug" | "engelbart" | "firstPost" | "noteG" | 
       domain: "gutenberg.org",
       summary: "A letter to a New Zealand newspaper, four years after Darwin’s Origin. Machines are evolving faster than we are, and we are the ones doing it for them.",
       tags: ["Machines"],
-      concepts: ["Evolution", "Machines", "Dependence"],
+      concepts: ["Evolution", "Machines", "Dependence", "Thinking machines"],
     },
     blocks: MACHINES,
     glosses: [
@@ -75,7 +75,7 @@ const PIECES: Record<"machines" | "bug" | "engelbart" | "firstPost" | "noteG" | 
       imageUrl: "/demo/first-bug.jpg",
       summary: "The logbook of the Harvard Mark II, 9 September 1947, with the moth that stopped it taped to the page.",
       tags: ["Machines"],
-      concepts: ["Debugging", "Machines"],
+      concepts: ["Debugging", "Machines", "Firsts"],
       whole: true,
     },
     blocks: [
@@ -96,7 +96,7 @@ const PIECES: Record<"machines" | "bug" | "engelbart" | "firstPost" | "noteG" | 
       imageUrl: "https://i.ytimg.com/vi/yJDv-zdhzMY/hqdefault.jpg",
       summary: "",
       tags: ["The web"],
-      concepts: ["Augmentation", "Hypertext"],
+      concepts: ["Augmentation", "Hypertext", "Tools for thought", "Firsts"],
       whole: true,
     },
     blocks: [],
@@ -111,7 +111,7 @@ const PIECES: Record<"machines" | "bug" | "engelbart" | "firstPost" | "noteG" | 
       domain: "x.com",
       summary: "just setting up my twttr",
       tags: ["The web"],
-      concepts: ["The web"],
+      concepts: ["The web", "Firsts"],
       whole: true,
     },
     blocks: [{ type: "p", text: "just setting up my twttr" }],
@@ -125,7 +125,7 @@ const PIECES: Record<"machines" | "bug" | "engelbart" | "firstPost" | "noteG" | 
       domain: "fourmilab.ch",
       summary: "What a computer can and can’t do, written a century before there was one. It can’t start anything by itself, but it may change how we think.",
       tags: ["Machines"],
-      concepts: ["Machines", "Originality", "Thinking"],
+      concepts: ["Machines", "Originality", "Thinking machines", "Tools for thought"],
     },
     blocks: NOTE_G,
     glosses: [
@@ -144,7 +144,7 @@ const PIECES: Record<"machines" | "bug" | "engelbart" | "firstPost" | "noteG" | 
       domain: "info.cern.ch",
       summary: "The first website, back at its original address. It explains what a web is to people who had never seen one.",
       tags: ["The web"],
-      concepts: ["Hypertext", "The web"],
+      concepts: ["Hypertext", "The web", "Firsts"],
       whole: true,
     },
     blocks: FIRST_PAGE,
@@ -189,6 +189,7 @@ export function addDemo(userId: string): void {
     const phaedrus = addSample(userId, {
       savedAt: now - 9 * DAY,
       tags: ["Writing"],
+      concepts: ["Writing", "Memory", "Dependence", "Tools for thought"],
       summary: "A god offers writing as a cure for forgetting. A king says it will do the opposite.",
     });
     const noteG = add(userId, { ...PIECES.noteG, about: { ...PIECES.noteG.about, savedAt: now - 5 * DAY } });

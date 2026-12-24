@@ -45,7 +45,7 @@ Every ink reads at 4.5:1 or better on paper and on a sheet, in both themes. The 
 
 ## Shape
 
-- Corners are square. Only a face, a dot and a play button are round.
+- Corners are square. Only a face, a dot, a play button and a world in the graph are round.
 - Things are set apart by a line. No shadows, no gradients, no glass.
 - Pages use the full width (`Page`) and start at the left. Nothing is centred in the middle of an empty page.
 - A thing is as tall as it is. Neighbours aren't stretched to match.
@@ -56,6 +56,7 @@ Every ink reads at 4.5:1 or better on paper and on a sheet, in both themes. The 
 - **`.link`**: words that do something. Underlined, always.
 - **`Pick`**: words to choose from. The chosen one has a full underline. No pills, no chips.
 - **`SavedItemCard`**: a save, looking like what it is. The same as the cards on the front page, where five are dealt at random from `pool.ts`, each checked at its source. **`SavedSmall`** is the same save in a row of things that go together. A save is never a bare name in a list.
+- **The graph** (`components/graph`): a dot is a save, a circle is a world, and a world is what goes together. It is the engine of Ideas on Abdou's site, with saves in place of lines. A world is named in blue by the idea its saves share, since the topics are Claude's. The two saves Claude tied are ringed and written out with where they came from and the reason; without a reason, the three at its middle. Looking at a dot rings in blue every save tied to it, in any world, and a press shows the save as it looks everywhere else, with links to what it goes with. The lever deals again, and what it dealt over can be put back. A world stays where it is dropped, dropped on another it joins it, and nothing else ever moves. Whatever a drag does, a button does too.
 - **`ItemsReady`**: around anything that speaks about what is saved. It says when the library is loading and when it didn't come.
 - **`Page`**: name, one line about it, what can be done, and the same margins everywhere.
 

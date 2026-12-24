@@ -55,7 +55,10 @@ async function findConnectionsWithAI(userId: string, newItem: { title: string; s
   if (!spendAi("connect", userId)) return { connections: [], reasons: {} };
 
   try {
-    const itemList = existingItems.slice(0, 10).map((item) => 
+    // Of the whole library, the forty with the most in common with it. Where nothing is in common, the latest.
+    const about = new Set([...newItem.tags, ...newItem.concepts].map((word) => word.toLowerCase()));
+    const common = (item: { tags: string[]; concepts: string[] }) => new Set([...item.tags, ...item.concepts].map((word) => word.toLowerCase()).filter((word) => about.has(word))).size;
+    const itemList = existingItems.map((item) => ({ item, common: common(item) })).sort((a, b) => b.common - a.common).slice(0, 40).map(({ item }) => 
       `${item.id}|${item.title}|${item.tags.slice(0, 3).join(",")}`
     ).join("\n");
 
@@ -70,7 +73,7 @@ async function findConnectionsWithAI(userId: string, newItem: { title: string; s
           content: `New: "${newItem.title}" [${newItem.tags.join(",")}]
 Items:\n${itemList}
 
-JSON: {"connections":{"id":"why connected"}} max 3`,
+JSON: {"connections":{"id":"one plain sentence on what ties the two together"}} max 3, only real ties`,
         },
       ],
     });
