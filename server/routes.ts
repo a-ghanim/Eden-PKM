@@ -18,9 +18,7 @@ const FILE_BYTES = 10 * 1024 * 1024;
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: FILE_BYTES },
-  fileFilter: (req: any, file, cb) => {
-    // The file being read now, so one that turns out too big can be named.
-    req.reading = Buffer.from(file.originalname, "latin1").toString("utf8");
+  fileFilter: (_req, file, cb) => {
     const allowedTypes = [
       "text/html",
       "text/plain",
@@ -88,7 +86,9 @@ const readFiles = upload.array("files", 10);
 function readUpload(req: any, res: Response, next: NextFunction) {
   readFiles(req, res, (error: unknown) => {
     if (!(error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE")) return next(error);
-    openStream(res)({ type: "error", url: req.reading, message: `This file is too big. Orchard takes up to ${FILE_BYTES / 1024 / 1024} MB a file.` });
+    // The error carries the name of the file that was too big; a later file may already have been begun.
+    const name = Buffer.from((error as { filename?: string }).filename ?? "", "latin1").toString("utf8");
+    openStream(res)({ type: "error", url: name, message: `This file is too big, so no files were saved. Orchard takes up to ${FILE_BYTES / 1024 / 1024} MB a file.` });
     res.end();
   });
 }

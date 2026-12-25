@@ -20,7 +20,9 @@ export class Enough extends Error {
 // Demo visitors share one allowance, so one of them may have kept nothing. An account has its own, at once.
 const DEMO_FULL = "The demo is full for today. Create an account to keep saving.";
 const enoughSaved = (userId: string) => new Enough(isGuest(userId) ? DEMO_FULL : "That’s enough saved for today. Try again tomorrow.", true);
-const enoughPictures = (guest: boolean) => new Enough(guest ? DEMO_FULL : "That’s enough pictures for today. Try again tomorrow.", false);
+// Only pictures are refused: other things may still be kept, so this does not say the demo is full.
+const enoughPictures = (guest: boolean) =>
+  new Enough(guest ? "The demo can’t take more pictures today. Create an account to keep saving them." : "That’s enough pictures for today. Try again tomorrow.", false);
 
 /** When Claude could not be asked. Nothing is said in its place. */
 const NOTHING_WRITTEN = { summary: "", tags: [], concepts: [] };

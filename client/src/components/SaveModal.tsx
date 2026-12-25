@@ -204,7 +204,8 @@ export function SaveModal() {
         else if (event.url) left.links.delete(event.url);
         void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
       }
-      if (event.type === "error") failed.push({ name: event.url ?? "", problem: event.message });
+      // Links and files go as two requests, and a day's limit comes without a name from each: it is said once.
+      if (event.type === "error" && (event.url || !failed.some((f) => !f.name && f.problem === event.message))) failed.push({ name: event.url ?? "", problem: event.message });
       show();
     };
     setProblems([]);
