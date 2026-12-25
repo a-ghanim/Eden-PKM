@@ -1,4 +1,4 @@
-import type { Express, Request, Response } from "express";
+import type { Express, NextFunction, Request, Response } from "express";
 import multer from "multer";
 import pLimit from "p-limit";
 import { updateSavedItemSchema, chatRequestSchema, toSummary, type SavedItem } from "@shared/schema";
@@ -8,7 +8,7 @@ import { registerAskRoutes } from "./ask";
 import { registerAssistRoutes } from "./assist";
 import { setupAuth, isAuthenticated, authStorage } from "./auth";
 import { extractContentFromFile, type ExtractedFile } from "./files";
-import { spendAi } from "./limits";
+import { isGuest, spendAi } from "./limits";
 import { getPicture, pictureType } from "./pictures";
 import { BlockedUrlError } from "./safeFetch";
 import { connect, saveLink, savePicture, saveText } from "./save";
@@ -45,6 +45,35 @@ function openStream(res: Response): (event: object) => void {
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
   return (event) => void res.write(`data: ${JSON.stringify(event)}\n\n`);
+}
+
+/**
+ * Uploads are held in memory, and the app has 128 MB for everybody. So the whole upload is capped, not only each
+ * file, and only a few are read at once. A demo visitor gets less.
+ */
+const UPLOAD_BYTES = 20 * 1024 * 1024;
+const GUEST_UPLOAD_BYTES = 8 * 1024 * 1024;
+const UPLOADS_AT_ONCE = 3;
+let uploading = 0;
+
+/** Refuses an upload without keeping any of it. It answers as the stream does, so the window shows the reason. */
+function roomForUpload(req: any, res: Response, next: NextFunction) {
+  const refuse = (message: string) => {
+    // What was sent is let through and dropped: answering while it still arrives breaks the connection instead.
+    req.resume();
+    req.once("end", () => {
+      openStream(res)({ type: "error", message });
+      res.end();
+    });
+  };
+  const most = isGuest(req.user!.id) ? GUEST_UPLOAD_BYTES : UPLOAD_BYTES;
+  // No length means the size can't be known before reading, which is the thing to avoid.
+  const length = Number(req.headers["content-length"] ?? NaN);
+  if (!(length <= most)) return refuse(`That’s too much at once. Orchard takes up to ${most / 1024 / 1024} MB in one go.`);
+  if (uploading >= UPLOADS_AT_ONCE) return refuse("Orchard is busy with other uploads. Try again in a minute.");
+  uploading++;
+  res.once("close", () => uploading--);
+  next();
 }
 
 async function chatWithAI(userId: string, message: string, items: { id: string; title: string; summary: string; tags: string[]; concepts: string[]; url: string }[]): Promise<{ response: string } | { notice: string }> {
@@ -321,7 +350,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     res.end();
   });
 
-  app.post("/api/items/upload/stream", isAuthenticated, upload.array("files", 10), async (req: any, res: Response) => {
+  app.post("/api/items/upload/stream", isAuthenticated, roomForUpload, upload.array("files", 10), async (req: any, res: Response) => {
     const userId = req.user!.id;
     const send = openStream(res);
     const files = (req.files ?? []) as Express.Multer.File[];

@@ -2,10 +2,12 @@ import { insertSavedItemSchema, type SavedItem } from "@shared/schema";
 import { FALLBACK, MODEL, ai, textOf } from "./ai";
 import { blocksFromText } from "./extract";
 import type { ExtractedFile } from "./files";
-import { atLimit, isGuest, spendAi, take } from "./limits";
+import { atLimit, isGuest, spendAi, spendSave, take } from "./limits";
 import { readPage, type Found } from "./page";
 import { keepPicture, MAX_PICTURE_BYTES, pictureType, readPicture, type Reading } from "./pictures";
 import { storage } from "./storage";
+
+const ENOUGH_SAVED = "That’s enough saved for today. Try again tomorrow.";
 
 /** When Claude could not be asked. Nothing is said in its place. */
 const NOTHING_WRITTEN = { summary: "", tags: [], concepts: [] };
@@ -100,6 +102,8 @@ export async function saveLink(userId: string, link: unknown, title?: string): P
   const parsed = insertSavedItemSchema.safeParse({ url: link });
   if (!parsed.success || parsed.data.url.startsWith("file:")) throw new Error("That isn’t a link Orchard can open.");
   const { url } = parsed.data;
+  // Counted before the page is fetched, so the limit also bounds how much Orchard fetches for one reader.
+  if (!spendSave(userId)) throw new Error(ENOUGH_SAVED);
   const { picture, ...found } = await readPage(url);
   if (picture) return savePicture(userId, picture, found.title, url, found);
   const about = await aboutLink(userId, found, title);
@@ -117,6 +121,7 @@ async function aboutLink(userId: string, found: Found, title?: string): Promise<
 
 /** Saves the text of an uploaded file. */
 export async function saveText(userId: string, name: string, file: ExtractedFile): Promise<SavedItem> {
+  if (!spendSave(userId)) throw new Error(ENOUGH_SAVED);
   const about = await analyzeContentWithAI(userId, file.content, file.title);
   return storage.createItem(userId, { url: fileUrl(name) }, { ...file, ...about, domain: "local", expiresAt: null });
 }
@@ -133,6 +138,8 @@ export async function savePicture(userId: string, bytes: Buffer, name: string, u
   const kind = guest ? "guest_picture" : "picture";
   const whose = guest ? "all" : userId;
   if (atLimit(kind, whose)) throw new Error("That’s enough pictures for today. Try again tomorrow.");
+  // A picture found at a link was counted when the link was (`found` comes only from there).
+  if (!found && !spendSave(userId)) throw new Error(ENOUGH_SAVED);
   let read: Reading = { title: "", text: "", summary: "", tags: [], concepts: [] };
   if (spendAi("analyze", userId)) {
     try {
