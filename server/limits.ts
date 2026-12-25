@@ -14,7 +14,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export type AiKind = "ask" | "chat" | "analyze" | "connect" | "assist" | "plain" | "recap";
-type Kind = AiKind | "feedback" | "register" | "login_fail" | "guest" | "guest_ai" | "picture" | "guest_picture";
+type Kind = AiKind | "feedback" | "register" | "login_fail" | "guest" | "guest_ai" | "picture" | "guest_picture" | "save" | "guest_save";
 
 const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   ask: { max: 30, windowMs: HOUR },
@@ -33,16 +33,20 @@ const LIMITS: Record<Kind, { max: number; windowMs: number }> = {
   // Demos opened. A whole campus can share one address, so this is loose.
   guest: { max: 100, windowMs: HOUR },
   // Claude calls all demo visitors share in a day, so opening another demo never opens another budget.
-  guest_ai: { max: 100, windowMs: DAY },
+  guest_ai: { max: 60, windowMs: DAY },
   // Pictures kept in a day: each reader's own, and all demo visitors' together.
   picture: { max: 100, windowMs: DAY },
   guest_picture: { max: 200, windowMs: DAY },
+  // Everything kept in a day, links, files and pictures: each reader's own, and all demo visitors' together.
+  // A bookmarks file is up to 100 links, so a reader can bring in three of those a day.
+  save: { max: 300, windowMs: DAY },
+  guest_save: { max: 300, windowMs: DAY },
   login_fail: { max: 10, windowMs: 15 * MINUTE },
 };
 
 const AI_KINDS: AiKind[] = ["ask", "chat", "analyze", "connect", "assist", "plain", "recap"];
-/** Claude calls the whole site may make in a day. */
-const AI_DAILY_CAP = 500;
+/** Claude calls the whole site may make in a day. Kept low until there are readers to need more: raise it with them. */
+const AI_DAILY_CAP = 150;
 
 /** The visitor's address. Cloudflare sets cf-connecting-ip at its edge, over anything the client sent. */
 export function clientIp(req: Request): string {
@@ -98,6 +102,17 @@ export function spendAi(kind: AiKind, userId: string): boolean {
     // No count, no call: a broken limit must not turn into an open one.
     console.error("Usage limit check failed:", error);
     return false;
+  }
+}
+
+/** Count one thing kept, if the reader is under the day's limit. Demo visitors share one. False means it is over. */
+export function spendSave(userId: string): boolean {
+  try {
+    return isGuest(userId) ? take("guest_save", "all") : take("save", userId);
+  } catch (error) {
+    // As with Claude, a broken limit must not turn into an open one. But the reader has not saved enough: say what is true.
+    console.error("Save limit check failed:", error);
+    throw new Error("Orchard couldn’t save that. Try again in a minute.");
   }
 }
 

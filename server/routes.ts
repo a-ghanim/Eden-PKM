@@ -1,4 +1,4 @@
-import type { Express, Request, Response } from "express";
+import type { Express, NextFunction, Request, Response } from "express";
 import multer from "multer";
 import pLimit from "p-limit";
 import { updateSavedItemSchema, chatRequestSchema, toSummary, type SavedItem } from "@shared/schema";
@@ -8,15 +8,16 @@ import { registerAskRoutes } from "./ask";
 import { registerAssistRoutes } from "./assist";
 import { setupAuth, isAuthenticated, authStorage } from "./auth";
 import { extractContentFromFile, type ExtractedFile } from "./files";
-import { spendAi } from "./limits";
+import { isGuest, spendAi } from "./limits";
 import { getPicture, pictureType } from "./pictures";
 import { BlockedUrlError } from "./safeFetch";
-import { connect, saveLink, savePicture, saveText } from "./save";
+import { Enough, connect, saveLink, savePicture, saveText } from "./save";
 import { storage } from "./storage";
 
+const FILE_BYTES = 10 * 1024 * 1024;
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: FILE_BYTES },
   fileFilter: (_req, file, cb) => {
     const allowedTypes = [
       "text/html",
@@ -45,6 +46,71 @@ function openStream(res: Response): (event: object) => void {
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
   return (event) => void res.write(`data: ${JSON.stringify(event)}\n\n`);
+}
+
+/**
+ * Uploads are held in memory, and the app has 128 MB for everybody. So the whole upload is capped, not only each
+ * file, and only a few are read at once. A demo visitor gets less.
+ */
+const UPLOAD_BYTES = 20 * 1024 * 1024;
+const GUEST_UPLOAD_BYTES = 8 * 1024 * 1024;
+const UPLOADS_AT_ONCE = 3;
+let uploading = 0;
+
+/** Refuses an upload without keeping any of it. It answers as the stream does, so the window shows the reason. */
+function roomForUpload(req: any, res: Response, next: NextFunction) {
+  const refuse = (message: string) => {
+    // What was sent is let through and dropped: answering while it still arrives breaks the connection instead.
+    req.resume();
+    req.once("end", () => {
+      openStream(res)({ type: "error", message });
+      res.end();
+    });
+  };
+  const guest = isGuest(req.user!.id);
+  const most = guest ? GUEST_UPLOAD_BYTES : UPLOAD_BYTES;
+  // A demo visitor's whole upload is smaller than one file may be, so only a reader needs to hear both.
+  const each = guest ? "" : `, ${FILE_BYTES / 1024 / 1024} MB a file`;
+  // No length means the size can't be known before reading, which is the thing to avoid.
+  const length = Number(req.headers["content-length"] ?? NaN);
+  if (!(length <= most)) return refuse(`That’s too big to save. Orchard takes up to ${most / 1024 / 1024} MB at a time${each}. Try fewer or smaller files.`);
+  if (uploading >= UPLOADS_AT_ONCE) return refuse("Orchard is busy with other uploads. Try again in a minute.");
+  uploading++;
+  res.once("close", () => uploading--);
+  next();
+}
+
+const readFiles = upload.array("files", 10);
+
+/** Reads the upload into memory. A file over the limit is answered in the stream, under its name, and nothing is kept. */
+function readUpload(req: any, res: Response, next: NextFunction) {
+  readFiles(req, res, (error: unknown) => {
+    if (!(error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE")) return next(error);
+    // The error carries the name of the file that was too big; a later file may already have been begun.
+    const name = Buffer.from((error as { filename?: string }).filename ?? "", "latin1").toString("utf8");
+    openStream(res)({ type: "error", url: name, message: `This file is too big, so no files were saved. Orchard takes up to ${FILE_BYTES / 1024 / 1024} MB a file.` });
+    res.end();
+  });
+}
+
+/** A day's limit is said once for a whole upload or batch. What was refused stays in the reader's window. */
+function limitsSaidOnce(send: (event: object) => void) {
+  const said = new Set<string>();
+  let full = false;
+  return {
+    /** Nothing more can be kept today, so the rest need not be tried. */
+    get full() {
+      return full;
+    },
+    /** True when the error was a day's limit, now said. */
+    refused(error: unknown): boolean {
+      if (!(error instanceof Enough)) return false;
+      if (error.all) full = true;
+      if (!said.has(error.message)) send({ type: "error", message: error.message });
+      said.add(error.message);
+      return true;
+    },
+  };
 }
 
 async function chatWithAI(userId: string, message: string, items: { id: string; title: string; summary: string; tags: string[]; concepts: string[]; url: string }[]): Promise<{ response: string } | { notice: string }> {
@@ -299,10 +365,12 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
     const progress = { success: 0, failed: 0, total: urls.length };
     send({ type: "start", total: urls.length });
+    const limits = limitsSaidOnce(send);
     const limit = pLimit(3);
     await Promise.all(
       urls.map((url, index) =>
         limit(async () => {
+          if (limits.full) return;
           try {
             const item = await saveLink(userId, url);
             progress.success++;
@@ -311,6 +379,7 @@ export async function registerRoutes(app: Express): Promise<void> {
             const connected = await connect(userId, item).catch(() => item);
             if (connected.connections.length) send({ type: "connections", itemId: item.id, connections: connected.connections, item: connected });
           } catch (error) {
+            if (limits.refused(error)) return;
             progress.failed++;
             send({ type: "error", index, url, message: error instanceof Error ? error.message : "Failed", progress });
           }
@@ -321,7 +390,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     res.end();
   });
 
-  app.post("/api/items/upload/stream", isAuthenticated, upload.array("files", 10), async (req: any, res: Response) => {
+  app.post("/api/items/upload/stream", isAuthenticated, roomForUpload, readUpload, async (req: any, res: Response) => {
     const userId = req.user!.id;
     const send = openStream(res);
     const files = (req.files ?? []) as Express.Multer.File[];
@@ -330,13 +399,16 @@ export async function registerRoutes(app: Express): Promise<void> {
     send({ type: "start", total: progress.total });
 
     // `from` says which upload it was, or which link of a bookmarks file.
+    const limits = limitsSaidOnce(send);
     const attempt = async (from: { file: number; url: string } | { url: string }, save: () => Promise<SavedItem>) => {
+      if (limits.full) return;
       try {
         const item = await save();
         progress.success++;
         send({ type: "item", ...from, item, progress });
         await connect(userId, item).catch(() => item);
       } catch (error) {
+        if (limits.refused(error)) return;
         console.error(`Could not save ${from.url}:`, error);
         progress.failed++;
         send({ type: "error", ...from, message: error instanceof Error ? error.message : "Orchard couldn’t read this file.", progress });
