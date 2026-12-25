@@ -1,0 +1,15 @@
+# The front page and the privacy page are for everyone. The rest needs an account, or is the demo's own copy of the app.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /search
+Disallow: /collections
+Disallow: /graph
+Disallow: /settings
+Disallow: /bookmarklet
+Disallow: /read/
+Disallow: /demo$
+Disallow: /demo?
+Disallow: /?save=
+
+Sitemap: https://orchard-reader.pages.dev/sitemap.xml
