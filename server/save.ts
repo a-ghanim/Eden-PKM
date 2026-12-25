@@ -7,7 +7,20 @@ import { readPage, type Found } from "./page";
 import { keepPicture, MAX_PICTURE_BYTES, pictureType, readPicture, type Reading } from "./pictures";
 import { storage } from "./storage";
 
-const ENOUGH_SAVED = "That’s enough saved for today. Try again tomorrow.";
+/**
+ * A day's limit was reached. The routes say it once for a whole upload or batch, not under every name.
+ * `all` means nothing more can be kept today, so the rest is not tried.
+ */
+export class Enough extends Error {
+  constructor(message: string, readonly all: boolean) {
+    super(message);
+  }
+}
+
+// Demo visitors share one allowance, so one of them may have kept nothing. An account has its own, at once.
+const DEMO_FULL = "The demo is full for today. Create an account to keep saving.";
+const enoughSaved = (userId: string) => new Enough(isGuest(userId) ? DEMO_FULL : "That’s enough saved for today. Try again tomorrow.", true);
+const enoughPictures = (guest: boolean) => new Enough(guest ? DEMO_FULL : "That’s enough pictures for today. Try again tomorrow.", false);
 
 /** When Claude could not be asked. Nothing is said in its place. */
 const NOTHING_WRITTEN = { summary: "", tags: [], concepts: [] };
@@ -103,7 +116,7 @@ export async function saveLink(userId: string, link: unknown, title?: string): P
   if (!parsed.success || parsed.data.url.startsWith("file:")) throw new Error("That isn’t a link Orchard can open.");
   const { url } = parsed.data;
   // Counted before the page is fetched, so the limit also bounds how much Orchard fetches for one reader.
-  if (!spendSave(userId)) throw new Error(ENOUGH_SAVED);
+  if (!spendSave(userId)) throw enoughSaved(userId);
   const { picture, ...found } = await readPage(url);
   if (picture) return savePicture(userId, picture, found.title, url, found);
   const about = await aboutLink(userId, found, title);
@@ -121,7 +134,7 @@ async function aboutLink(userId: string, found: Found, title?: string): Promise<
 
 /** Saves the text of an uploaded file. */
 export async function saveText(userId: string, name: string, file: ExtractedFile): Promise<SavedItem> {
-  if (!spendSave(userId)) throw new Error(ENOUGH_SAVED);
+  if (!spendSave(userId)) throw enoughSaved(userId);
   const about = await analyzeContentWithAI(userId, file.content, file.title);
   return storage.createItem(userId, { url: fileUrl(name) }, { ...file, ...about, domain: "local", expiresAt: null });
 }
@@ -137,9 +150,9 @@ export async function savePicture(userId: string, bytes: Buffer, name: string, u
   const guest = isGuest(userId);
   const kind = guest ? "guest_picture" : "picture";
   const whose = guest ? "all" : userId;
-  if (atLimit(kind, whose)) throw new Error("That’s enough pictures for today. Try again tomorrow.");
+  if (atLimit(kind, whose)) throw enoughPictures(guest);
   // A picture found at a link was counted when the link was (`found` comes only from there).
-  if (!found && !spendSave(userId)) throw new Error(ENOUGH_SAVED);
+  if (!found && !spendSave(userId)) throw enoughSaved(userId);
   let read: Reading = { title: "", text: "", summary: "", tags: [], concepts: [] };
   if (spendAi("analyze", userId)) {
     try {
@@ -148,7 +161,7 @@ export async function savePicture(userId: string, bytes: Buffer, name: string, u
       console.error("Reading a picture failed:", error instanceof Error ? error.message : error);
     }
   }
-  if (!take(kind, whose)) throw new Error("That’s enough pictures for today. Try again tomorrow.");
+  if (!take(kind, whose)) throw enoughPictures(guest);
   const item = await storage.createItem(
     userId,
     { url },

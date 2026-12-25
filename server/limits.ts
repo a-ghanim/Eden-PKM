@@ -110,9 +110,9 @@ export function spendSave(userId: string): boolean {
   try {
     return isGuest(userId) ? take("guest_save", "all") : take("save", userId);
   } catch (error) {
-    // As with Claude: a broken limit must not turn into an open one.
+    // As with Claude, a broken limit must not turn into an open one. But the reader has not saved enough: say what is true.
     console.error("Save limit check failed:", error);
-    return false;
+    throw new Error("Orchard couldn’t save that. Try again in a minute.");
   }
 }
 
