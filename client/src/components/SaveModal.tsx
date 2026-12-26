@@ -253,9 +253,22 @@ export function SaveModal() {
     field.scrollTop = field.scrollHeight;
   };
 
+  // The box is switched off while it saves, and loses focus. After a save that left something in it, whoever was typing
+  // is back at the end of it.
+  const typing = useRef(false);
+  useEffect(() => {
+    const field = box.current;
+    if (busy || !typing.current || !field) return;
+    typing.current = false;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+    field.scrollTop = field.scrollHeight;
+  }, [busy]);
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!count || busy) return;
+    typing.current = document.activeElement === box.current;
     const sending = new AbortController();
     const saved: SavedItem[] = [];
     const failed: Outcome[] = [];
