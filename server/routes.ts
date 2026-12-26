@@ -39,6 +39,16 @@ const upload = multer({
   },
 });
 
+/** What the reader can do about a day's limit, if anything. */
+const actionFor = (error: unknown) => (error instanceof Enough ? error.action : undefined);
+
+/** Whether the reader has stopped listening: they pressed Stop, or the connection went. What isn't begun is left unsaved. */
+function leftEarly(res: Response): () => boolean {
+  let left = false;
+  res.once("close", () => (left = !res.writableFinished));
+  return () => left || res.destroyed;
+}
+
 /** Opens an event stream on the response; the function sends one event. */
 function openStream(res: Response): (event: object) => void {
   res.setHeader("Content-Type", "text/event-stream");
@@ -106,7 +116,7 @@ function limitsSaidOnce(send: (event: object) => void) {
     refused(error: unknown): boolean {
       if (!(error instanceof Enough)) return false;
       if (error.all) full = true;
-      if (!said.has(error.message)) send({ type: "error", message: error.message });
+      if (!said.has(error.message)) send({ type: "error", message: error.message, action: error.action });
       said.add(error.message);
       return true;
     },
@@ -245,7 +255,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       } catch (error) {
         res.send(`${callback}(${JSON.stringify({ 
           success: false, 
-          error: error instanceof Error ? error.message : "Failed to save" 
+          error: error instanceof Error ? error.message : "Failed to save",
+          action: actionFor(error),
         })})`);
       }
       return;
@@ -261,7 +272,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error) {
       if (error instanceof BlockedUrlError) return res.status(400).json({ error: error.message });
       console.error("Capture error:", error);
-      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to capture URL" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to capture URL", action: actionFor(error) });
     }
   });
 
@@ -349,11 +360,12 @@ export async function registerRoutes(app: Express): Promise<void> {
     const progress = { success: 0, failed: 0, total: urls.length };
     send({ type: "start", total: urls.length });
     const limits = limitsSaidOnce(send);
+    const gone = leftEarly(res);
     const limit = pLimit(3);
     await Promise.all(
       urls.map((url, index) =>
         limit(async () => {
-          if (limits.full) return;
+          if (limits.full || gone()) return;
           try {
             const item = await saveLink(userId, url);
             progress.success++;
@@ -383,8 +395,9 @@ export async function registerRoutes(app: Express): Promise<void> {
 
     // `from` says which upload it was, or which link of a bookmarks file.
     const limits = limitsSaidOnce(send);
+    const gone = leftEarly(res);
     const attempt = async (from: { file: number; url: string } | { url: string }, save: () => Promise<SavedItem>) => {
-      if (limits.full) return;
+      if (limits.full || gone()) return;
       try {
         const item = await save();
         progress.success++;
