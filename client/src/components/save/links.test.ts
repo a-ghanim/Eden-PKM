@@ -11,6 +11,16 @@ test("a bare address counts on any line, not only when it is alone", () => {
   assert.deepEqual(linksOf("just words"), []);
 });
 
+test("bare addresses that share a line all count, and so do ones with a port or a question mark", () => {
+  assert.deepEqual(linksOf("a.com b.com"), ["https://a.com", "https://b.com"]);
+  assert.deepEqual(linksOf("a.com, https://b.com/x"), ["https://a.com", "https://b.com/x"]);
+  assert.deepEqual(linksOf("example.com?x=1"), ["https://example.com?x=1"]);
+  assert.deepEqual(linksOf("example.com:8080/x"), ["https://example.com:8080/x"]);
+  assert.deepEqual(linksOf("see a.com and https://b.com/x"), ["https://b.com/x"]);
+  assert.equal(withLinks("a.com b.com", ["https://c.example"]), "https://a.com https://b.com\nhttps://c.example\n");
+  assert.equal(withoutLinks("a.com b.com", new Set(["https://a.com"])), "https://b.com");
+});
+
 test("adding links gives a bare address in the box its https://", () => {
   assert.equal(withLinks("example.com", ["https://a.example/x"]), "https://example.com\nhttps://a.example/x\n");
   assert.equal(withLinks("https://a.example/x\n", ["https://a.example/x"]), "https://a.example/x\n");

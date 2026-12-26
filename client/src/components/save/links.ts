@@ -8,15 +8,18 @@ import { isPicture } from "../../lib/shrink.ts";
 export const linksIn = (text: string) => Array.from(new Set(text.match(/https?:\/\/[^\s<>"]+/g) ?? []));
 
 /** An address typed without its https://. */
-const BARE = /^[\w-]+(\.[\w-]+)+(\/\S*)?$/;
+const BARE = /^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/;
 
-/** A line of the box, with its https:// if it is a bare address. */
+/** A line of the box. When it holds nothing but addresses, each bare one gets its https://. */
 function full(line: string): string {
   const typed = line.trim();
-  return !linksIn(typed).length && BARE.test(typed) ? `https://${typed}` : typed;
+  const pieces = typed.split(/\s+/).map((piece) => piece.replace(/,$/, "")).filter(Boolean);
+  const whole = (piece: string) => /^https?:\/\//.test(piece);
+  if (!pieces.every((piece) => whole(piece) || BARE.test(piece))) return typed;
+  return pieces.map((piece) => (whole(piece) ? piece : `https://${piece}`)).join(" ");
 }
 
-/** Every link in the box: the full ones, and each line that is a bare address. */
+/** Every link in the box: the full ones, and the bare ones on a line of nothing but addresses. */
 export const linksOf = (text: string) => Array.from(new Set(text.split("\n").flatMap((line) => linksIn(full(line)))));
 
 /** Ends on a new line, so what is pasted next does not join the last address. */
