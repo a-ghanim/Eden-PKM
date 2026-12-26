@@ -6,7 +6,7 @@ import { bindings, defineConfig, exports } from "cf/config";
  */
 export default defineConfig({
   accountId: "4dc5a165a1b4a545c3c4dc78b682adbb",
-  worker: {
+  worker: ({ mode }) => ({
     name: "orchard-api",
     entrypoint: "server/worker.ts",
     compatibilityDate: "2026-12-01",
@@ -35,6 +35,8 @@ export default defineConfig({
       // "Continue with Google" shows itself only while Google accepts these.
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
+      // Declared for `cf dev` alone, which hands the Worker only what is declared here. Deployed, there is no key.
+      ...(mode === "development" && { ANTHROPIC_API_KEY: bindings.secret() }),
     },
-  },
+  }),
 });
