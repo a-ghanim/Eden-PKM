@@ -336,24 +336,6 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
-  app.get("/api/collections", isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      const collections = await storage.getAllCollections();
-      res.json(collections);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch collections" });
-    }
-  });
-
-  app.get("/api/concepts", isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      const concepts = await storage.getAllConcepts();
-      res.json(concepts);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch concepts" });
-    }
-  });
-
   app.post("/api/items/batch/stream", isAuthenticated, async (req: any, res: Response) => {
     const userId = req.user!.id;
     const send = openStream(res);

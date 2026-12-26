@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { ItemSummary, SavedItem, Collection, Concept, ChatMessage, Kind, UpdateSavedItem } from "@shared/schema";
+import type { ItemSummary, SavedItem, ChatMessage, Kind, UpdateSavedItem } from "@shared/schema";
 
 export interface EdenStore {
   /** The library list: every save without its text (see `ItemSummary`). */
@@ -9,8 +9,6 @@ export interface EdenStore {
   /** The list was asked for and never came. */
   itemsFailed: boolean;
   reloadItems: () => void;
-  collections: Collection[];
-  concepts: Concept[];
   chatMessages: ChatMessage[];
   searchQuery: string;
   selectedKind: Kind | null;
@@ -18,8 +16,6 @@ export interface EdenStore {
   isCapturing: boolean;
   isChatOpen: boolean;
   setItems: (items: ItemSummary[]) => void;
-  setCollections: (collections: Collection[]) => void;
-  setConcepts: (concepts: Concept[]) => void;
   setChatMessages: (messages: ChatMessage[]) => void;
   setSearchQuery: (query: string) => void;
   setSelectedKind: (kind: Kind | null) => void;

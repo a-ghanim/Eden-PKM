@@ -4,7 +4,7 @@ import { EdenContext, type EdenStore } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { deletesVersion, isDeletePending, subscribeDeletes } from "@/components/reader/pendingDelete";
-import type { ItemSummary, SavedItem, Collection, Concept, ChatMessage, Kind, UpdateSavedItem } from "@shared/schema";
+import type { ItemSummary, SavedItem, ChatMessage, Kind, UpdateSavedItem } from "@shared/schema";
 
 const EMPTY: ItemSummary[] = [];
 
@@ -43,16 +43,6 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
   const pendingVersion = useSyncExternalStore(subscribeDeletes, deletesVersion);
   const items = useMemo(() => withoutPendingDeletes(cached), [cached, pendingVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { data: collections = [] } = useQuery<Collection[]>({
-    queryKey: ["/api/collections"],
-    enabled,
-  });
-
-  const { data: concepts = [] } = useQuery<Concept[]>({
-    queryKey: ["/api/concepts"],
-    enabled,
-  });
-
   const updateItemMutation = useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: UpdateSavedItem }) => {
       const response = await apiRequest("PATCH", `/api/items/${id}`, updates);
@@ -77,22 +67,12 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
     queryClient.setQueryData(["/api/items"], newItems);
   }, [queryClient]);
 
-  const setCollections = useCallback((newCollections: Collection[]) => {
-    queryClient.setQueryData(["/api/collections"], newCollections);
-  }, [queryClient]);
-
-  const setConcepts = useCallback((newConcepts: Concept[]) => {
-    queryClient.setQueryData(["/api/concepts"], newConcepts);
-  }, [queryClient]);
-
   const store: EdenStore = useMemo(
     () => ({
       items,
       itemsLoaded,
       itemsFailed,
       reloadItems,
-      collections,
-      concepts,
       chatMessages,
       searchQuery,
       selectedKind,
@@ -100,8 +80,6 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
       isCapturing,
       isChatOpen,
       setItems,
-      setCollections,
-      setConcepts,
       setChatMessages,
       setSearchQuery,
       setSelectedKind,
@@ -116,8 +94,6 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
       itemsLoaded,
       itemsFailed,
       reloadItems,
-      collections,
-      concepts,
       chatMessages,
       searchQuery,
       selectedKind,
@@ -125,8 +101,6 @@ export function EdenProvider({ children }: { children: React.ReactNode }) {
       isCapturing,
       isChatOpen,
       setItems,
-      setCollections,
-      setConcepts,
       addItem,
       updateItem,
     ]

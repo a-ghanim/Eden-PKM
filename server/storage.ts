@@ -1,4 +1,4 @@
-import type { SavedItem, Collection, Concept, InsertSavedItem, InsertCollection, UpdateSavedItem, Block, Kind } from "@shared/schema";
+import type { SavedItem, InsertSavedItem, UpdateSavedItem, Block, Kind } from "@shared/schema";
 import { assistCache, assistFeedback, pictures, savedItems } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { and, desc, eq, notInArray } from "drizzle-orm";
@@ -25,7 +25,7 @@ export interface EnrichedData {
   whole?: boolean;
 }
 
-/** Builds a new item; shared by every storage. */
+/** Builds a new item. */
 function newSavedItem(userId: string, insertData: InsertSavedItem, enrichedData: EnrichedData): SavedItem {
   const now = Date.now();
   const { blocks, ...rest } = enrichedData;
@@ -61,113 +61,17 @@ export interface IStorage {
   deleteItem(id: string, userId: string): Promise<boolean>;
   deleteAllItems(userId: string): Promise<void>;
   searchItems(userId: string, query: string): Promise<SavedItem[]>;
-  
-  getAllCollections(): Promise<Collection[]>;
-  getCollection(id: string): Promise<Collection | undefined>;
-  createCollection(collection: InsertCollection): Promise<Collection>;
-  
-  getAllConcepts(): Promise<Concept[]>;
-}
-
-export class MemStorage implements IStorage {
-  private items: Map<string, SavedItem>;
-  private collections: Map<string, Collection>;
-  private concepts: Map<string, Concept>;
-
-  constructor() {
-    this.items = new Map();
-    this.collections = new Map();
-    this.concepts = new Map();
-  }
-
-  async getItemsByUser(userId: string): Promise<SavedItem[]> {
-    return Array.from(this.items.values())
-      .filter(item => item.userId === userId)
-      .sort((a, b) => b.savedAt - a.savedAt);
-  }
-
-  async getItem(id: string, userId: string): Promise<SavedItem | undefined> {
-    const item = this.items.get(id);
-    if (item && item.userId === userId) {
-      return item;
-    }
-    return undefined;
-  }
-
-  async createItem(userId: string, insertData: InsertSavedItem, enrichedData: EnrichedData): Promise<SavedItem> {
-    const newItem = newSavedItem(userId, insertData, enrichedData);
-    this.items.set(newItem.id, newItem);
-    return newItem;
-  }
-
-  async updateItem(id: string, userId: string, updates: UpdateSavedItem): Promise<SavedItem | undefined> {
-    const item = this.items.get(id);
-    if (!item || item.userId !== userId) return undefined;
-    
-    const updatedItem: SavedItem = { ...item, ...safeUpdates(updates), lastAccessed: Date.now() };
-    this.items.set(id, updatedItem);
-    return updatedItem;
-  }
-
-  async deleteItem(id: string, userId: string): Promise<boolean> {
-    const item = this.items.get(id);
-    if (!item || item.userId !== userId) return false;
-    return this.items.delete(id);
-  }
-
-  async deleteAllItems(userId: string): Promise<void> {
-    this.items.forEach((item, id) => {
-      if (item.userId === userId) this.items.delete(id);
-    });
-  }
-
-  async searchItems(userId: string, query: string): Promise<SavedItem[]> {
-    const lowerQuery = query.toLowerCase();
-    return Array.from(this.items.values())
-      .filter(item => item.userId === userId)
-      .filter(
-        (item) =>
-          item.title.toLowerCase().includes(lowerQuery) ||
-          item.summary.toLowerCase().includes(lowerQuery) ||
-          item.content.toLowerCase().includes(lowerQuery) ||
-          item.tags.some((tag) => tag.toLowerCase().includes(lowerQuery)) ||
-          item.concepts.some((concept) => concept.toLowerCase().includes(lowerQuery))
-      );
-  }
-
-  async getAllCollections(): Promise<Collection[]> {
-    return Array.from(this.collections.values());
-  }
-
-  async getCollection(id: string): Promise<Collection | undefined> {
-    return this.collections.get(id);
-  }
-
-  async createCollection(collection: InsertCollection): Promise<Collection> {
-    const id = randomUUID();
-    const newCollection: Collection = {
-      ...collection,
-      id,
-      createdAt: Date.now(),
-    };
-    this.collections.set(id, newCollection);
-    return newCollection;
-  }
-
-  async getAllConcepts(): Promise<Concept[]> {
-    return Array.from(this.concepts.values());
-  }
 }
 
 /** What Orchard once wrote where Claude's summary belongs. Saves from then still hold it, and it is left out. */
 const FILLER = new Set(["Saved. Summaries are paused for now.", "Content saved for later reading.", "Content captured successfully. AI analysis unavailable."]);
 
 /**
- * Saved items live in the Durable Object's SQLite; collections and concepts stay in memory as before.
+ * Saved items live in the Durable Object's SQLite.
  * The object runs one request's synchronous code at a time, so a read followed by a write with no
  * await between them cannot interleave with another request.
  */
-export class DbStorage extends MemStorage {
+export class DbStorage implements IStorage {
   private rowToItem(row: { data: unknown }): SavedItem {
     const item = row.data as SavedItem;
     if (!FILLER.has(item.summary)) return item;
