@@ -464,7 +464,8 @@ export function SaveModal() {
               </ul>
             </div>
           )}
-          <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
+          {/* On a phone the buttons share the row with Clear all, and Create an account has the next one to itself. */}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4">
             {count > 1 && !busy && (
               <button
                 type="button"
@@ -478,7 +479,7 @@ export function SaveModal() {
                 Clear all
               </button>
             )}
-            <p role="status" className="text-[15px] text-quiet empty:hidden">
+            <p role="status" className="text-[15px] text-quiet empty:hidden max-sm:order-first max-sm:w-full">
               {saving
                 ? saving.total > 1
                   ? `Saving, ${saving.done} of ${saving.total} done`
@@ -490,15 +491,15 @@ export function SaveModal() {
                     .filter(Boolean)
                     .join(" ")}
             </p>
-            <div className="flex flex-wrap justify-end gap-2 sm:ms-auto">
-              <Button type="button" variant="outline" onClick={close}>
+            <div className="contents sm:ms-auto sm:flex sm:justify-end sm:gap-2">
+              <Button type="button" variant="outline" className="max-sm:ms-auto" onClick={close}>
                 {busy ? "Stop" : "Close"}
               </Button>
               <Button type="submit" variant={full ? "outline" : "default"} disabled={!count || busy} data-testid="button-save">
                 {count > 1 ? `Save ${count}` : "Save"}
               </Button>
               {full && (
-                <Button asChild>
+                <Button asChild className="max-sm:w-full">
                   <Link href="/sign-up" onClick={toSignUp} data-testid="link-save-signup">
                     Create an account
                   </Link>
