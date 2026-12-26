@@ -3,7 +3,7 @@ import multer from "multer";
 import pLimit from "p-limit";
 import { updateSavedItemSchema, chatRequestSchema, toSummary, type SavedItem } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
-import { FALLBACK, MODEL, ai, textOf } from "./ai";
+import { FALLBACK, MODEL, ai, logUsage, textOf } from "./ai";
 import { registerAskRoutes } from "./ask";
 import { registerAssistRoutes } from "./assist";
 import { setupAuth, isAuthenticated, authStorage } from "./auth";
@@ -142,6 +142,7 @@ Answer in a few plain sentences, without Markdown. Name a save by its title.`,
       ],
     });
 
+    logUsage(aiMessage);
     const response = textOf(aiMessage);
     return response ? { response } : { notice: "Claude had no answer to that. Try asking it another way." };
   } catch (error) {

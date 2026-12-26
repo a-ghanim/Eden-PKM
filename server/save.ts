@@ -1,5 +1,5 @@
 import { insertSavedItemSchema, type SavedItem } from "@shared/schema";
-import { FALLBACK, MODEL, ai, textOf } from "./ai";
+import { FALLBACK, MODEL, ai, logUsage, textOf } from "./ai";
 import { blocksFromText } from "./extract";
 import type { ExtractedFile } from "./files";
 import { atLimit, isGuest, spendAi, spendSave, take } from "./limits";
@@ -54,6 +54,7 @@ JSON only: {"summary":"2 sentences max","tags":["3-5 topic tags"],"concepts":["3
       ],
     });
 
+    logUsage(message);
     const responseText = textOf(message);
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
@@ -95,6 +96,7 @@ JSON: {"connections":{"id":"one plain sentence of at most 18 words on what ties 
       ],
     });
 
+    logUsage(message);
     const responseText = textOf(message);
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
     if (jsonMatch) {

@@ -53,6 +53,33 @@ export function textOf(message: Anthropic.Beta.BetaMessage): string {
     .join("");
 }
 
+/**
+ * One line for each attempt at a call, with what it is billed by, so cost can be read from the logs. Never any text
+ * or anybody's name. When a refusal is run again on another model, the API's top counts are only the second one's,
+ * so each attempt has its own line. Input read from or written to the cache is counted apart from `input`.
+ */
+export function logUsage({ model, usage }: Pick<Anthropic.Beta.BetaMessage, "model" | "usage">, partial = false): void {
+  if (!usage) return;
+  for (const spent of usage.iterations?.length ? usage.iterations : [{ ...usage, model }]) {
+    console.log(
+      `[AI] usage model=${("model" in spent && spent.model) || model} input=${spent.input_tokens} output=${spent.output_tokens}` +
+        ` cache_write=${spent.cache_creation_input_tokens ?? 0} cache_read=${spent.cache_read_input_tokens ?? 0}${partial ? " partial" : ""}`,
+    );
+  }
+}
+
+/** A streamed answer read whole, and its usage logged. One that was stopped or broke off is logged as far as it got. */
+export async function finalOf<T>(stream: { finalMessage(): Promise<T>; currentMessage: Anthropic.Beta.BetaMessage | undefined }): Promise<T> {
+  try {
+    const final = await stream.finalMessage();
+    logUsage(final as Anthropic.Beta.BetaMessage);
+    return final;
+  } catch (error) {
+    if (stream.currentMessage) logUsage(stream.currentMessage, true);
+    throw error;
+  }
+}
+
 let status: { connected: boolean; at: number } | null = null;
 
 /** Whether Claude answers here. Checked with a free call, kept 10 minutes when yes and 30 seconds when no. */

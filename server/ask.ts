@@ -11,7 +11,7 @@ import { z } from "zod";
 import { fromZodError } from "zod-validation-error";
 import type { SavedItem } from "@shared/schema";
 import { spendAi } from "./limits";
-import { FALLBACK, MODEL, ai, aiConnected, markDisconnected } from "./ai";
+import { FALLBACK, MODEL, ai, aiConnected, finalOf, markDisconnected } from "./ai";
 import { isAuthenticated } from "./auth";
 import { blocksToText } from "./extract";
 import { storage } from "./storage";
@@ -187,7 +187,7 @@ export function registerAskRoutes(app: Express): void {
     stream.on("text", (delta) => send({ t: delta }));
 
     try {
-      const final = await stream.finalMessage();
+      const final = await finalOf(stream);
       if (final.stop_reason === "refusal") send({ error: "refused" });
       else send(final.stop_reason === "max_tokens" ? { done: true, cut: true } : { done: true });
     } catch (error) {
