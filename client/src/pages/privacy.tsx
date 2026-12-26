@@ -35,7 +35,7 @@ const PARTS: { title: string; says: string[] }[] = [
   },
   {
     title: "Taking it out, or deleting it",
-    says: ["You can delete any save, and what Claude wrote about it goes too. In Settings you can download everything you saved, apart from pictures, or delete it all. To delete your whole account, write to the address below."],
+    says: ["You can delete any save, and what Claude wrote about it goes too. In Settings you can download everything you saved, apart from pictures, or delete it all. To delete your whole account, write to the address below. Cloudflare keeps a history of the database, so what is deleted can still be recovered there for up to 30 days."],
   },
 ];
 
