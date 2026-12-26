@@ -116,7 +116,7 @@ function limitsSaidOnce(send: (event: object) => void) {
     refused(error: unknown): boolean {
       if (!(error instanceof Enough)) return false;
       if (error.all) full = true;
-      if (!said.has(error.message)) send({ type: "error", message: error.message, action: error.action });
+      if (!said.has(error.message)) send({ type: "error", message: error.message, action: error.action, limit: error.all ? "all" : "some" });
       said.add(error.message);
       return true;
     },
@@ -376,7 +376,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           } catch (error) {
             if (limits.refused(error)) return;
             progress.failed++;
-            send({ type: "error", index, url, message: error instanceof Error ? error.message : "Failed", progress });
+            send({ type: "error", index, url, message: error instanceof Error ? error.message : "Failed", refused: error instanceof BlockedUrlError, progress });
           }
         }),
       ),
@@ -407,7 +407,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         if (limits.refused(error)) return;
         console.error(`Could not save ${from.url}:`, error);
         progress.failed++;
-        send({ type: "error", ...from, message: error instanceof Error ? error.message : "Orchard couldn’t read this file.", progress });
+        send({ type: "error", ...from, message: error instanceof Error ? error.message : "Orchard couldn’t read this file.", refused: error instanceof BlockedUrlError, progress });
       }
     };
 
