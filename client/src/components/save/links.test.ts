@@ -12,9 +12,10 @@ test("a bare address counts on any line, not only when it is alone", () => {
 });
 
 test("adding links gives a bare address in the box its https://", () => {
-  assert.equal(withLinks("example.com", ["https://a.example/x"]), "https://example.com\nhttps://a.example/x");
-  assert.equal(withLinks("https://a.example/x\n", ["https://a.example/x"]), "https://a.example/x");
-  assert.equal(withLinks("", ["https://a.example/x"]), "https://a.example/x");
+  assert.equal(withLinks("example.com", ["https://a.example/x"]), "https://example.com\nhttps://a.example/x\n");
+  assert.equal(withLinks("https://a.example/x\n", ["https://a.example/x"]), "https://a.example/x\n");
+  assert.equal(withLinks("", ["https://a.example/x"]), "https://a.example/x\n");
+  assert.equal(withLinks("", []), "");
 });
 
 test("taking links out leaves the other lines as typed", () => {
@@ -45,7 +46,7 @@ test("one arrived save answers for one waiting file of its name, once", () => {
 test("a link and a picture made smaller are known when they arrive", () => {
   const shot = file("shot.png", "image/png");
   const { text, unsure } = remaining({ links: new Set(["https://a.example"]), files: new Set([shot]) }, [shot], new Set(), [], true);
-  assert.equal(text, "https://a.example");
+  assert.equal(text, "https://a.example\n");
   assert.deepEqual(arrived(unsure!, [{ id: "1", url: "https://a.example" }, { id: "2", url: "file:///shot.jpg" }]), { links: ["https://a.example"], files: [shot] });
 });
 

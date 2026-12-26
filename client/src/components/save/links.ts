@@ -19,10 +19,13 @@ function full(line: string): string {
 /** Every link in the box: the full ones, and each line that is a bare address. */
 export const linksOf = (text: string) => Array.from(new Set(text.split("\n").flatMap((line) => linksIn(full(line)))));
 
+/** Ends on a new line, so what is pasted next does not join the last address. */
+const open = (text: string) => (text ? `${text}\n` : "");
+
 /** The box with more links after what is in it, never over it. */
 export function withLinks(text: string, more: string[]): string {
   const there = linksOf(text);
-  return [...text.trim().split("\n").map(full), ...more.filter((link) => !there.includes(link))].filter(Boolean).join("\n");
+  return open([...text.trim().split("\n").map(full), ...more.filter((link) => !there.includes(link))].filter(Boolean).join("\n"));
 }
 
 /** The box without these links. A line that holds none of them stays as it was typed. */
@@ -57,7 +60,7 @@ export function remaining(
   cut: boolean,
 ): { text: string; files: File[]; unsure: Unsure | null } {
   return {
-    text: Array.from(left.links).join("\n"),
+    text: open(Array.from(left.links).join("\n")),
     files: chosen.filter((file) => left.files.has(file)),
     unsure: cut && before ? { before: new Set([...Array.from(before), ...saved.map((item) => item.id)]), links: new Set(left.links), files: new Set(left.files) } : null,
   };
