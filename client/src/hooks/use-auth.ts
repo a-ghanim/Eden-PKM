@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { commitDeletes } from "@/components/reader/pendingDelete";
+import { forget } from "@/components/save/waiting";
 import type { User } from "@shared/models/auth";
 
 type SafeUser = Omit<User, "password">;
@@ -114,7 +115,11 @@ export function useAuth() {
 
   const logoutMutation = useMutation({
     mutationFn: logoutFn,
-    onSuccess: () => arrive(null),
+    onSuccess: () => {
+      // Leaving the demo drops what waited in Save: whoever signs in here next is not handed it.
+      if (user?.guest) forget();
+      return arrive(null);
+    },
   });
 
   return {

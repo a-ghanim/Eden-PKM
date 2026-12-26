@@ -29,7 +29,7 @@ const PAIRS: { page: Saved; video: Saved; why: string }[] = [
     why: "Lovelace wrote that an engine might compose music. A century later, one sings.",
   },
   {
-    page: page("Independence of Cyberspace", "EFF", "https://www.eff.org/cyberspace-independence", "One man, speaking for the internet, tells every government to leave it alone.", "A page · John Perry Barlow, 1996", "eff.org/cyberspace-independence", "Governments of the Industrial World, you weary giants of flesh and steel, I come from Cyberspace, the new home of Mind."),
+    page: page("A Declaration of the Independence of Cyberspace", "EFF", "https://www.eff.org/cyberspace-independence", "One man, speaking for the internet, tells every government to leave it alone.", "A page · John Perry Barlow, 1996", "eff.org/cyberspace-independence", "Governments of the Industrial World, you weary giants of flesh and steel, I come from Cyberspace, the new home of Mind."),
     video: video("What is the Internet?", "UlJku_CSyNg", "Morning television tries to work out what the @ is for.", "Today Show, 1994", "1:27"),
     why: "In 1994 they ask what the internet is. Two years later it declares independence.",
   },

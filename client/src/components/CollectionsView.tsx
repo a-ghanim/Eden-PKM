@@ -17,22 +17,19 @@ interface Shelf {
 
 /** What goes together, together: each topic with the things saved about it, as they look everywhere else. */
 export function CollectionsView() {
-  const { items, collections } = useEden();
+  const { items } = useEden();
 
   const shelves = useMemo<Shelf[]>(() => {
     const topics = new Map<string, ItemSummary[]>();
     for (const item of items) for (const tag of item.tags) topics.set(tag, [...(topics.get(tag) ?? []), item]);
-    const named: Shelf[] = [
-      ...collections.map((c) => ({ id: c.id, name: c.name, items: items.filter((item) => c.itemIds.includes(item.id)) })),
-      ...Array.from(topics, ([name, of]) => ({ id: `topic ${name}`, name, topic: true, items: of }))
-        .sort((a, b) => b.items.length - a.items.length)
-        .slice(0, TOPICS),
-    ];
+    const named: Shelf[] = Array.from(topics, ([name, of]) => ({ id: `topic ${name}`, name, topic: true, items: of }))
+      .sort((a, b) => b.items.length - a.items.length)
+      .slice(0, TOPICS);
     // Nothing saved is missing from this page.
     const placed = new Set(named.flatMap((shelf) => shelf.items.map((item) => item.id)));
     const rest = items.filter((item) => !placed.has(item.id));
     return rest.length ? [...named, { id: "rest", name: named.length ? "Everything else" : "Not sorted yet", items: rest }] : named;
-  }, [items, collections]);
+  }, [items]);
 
   if (!shelves.length) return <p className="text-[17px] text-quiet">Save a few pages and they show up here, sorted.</p>;
   return (

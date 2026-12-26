@@ -28,7 +28,10 @@ const PARTS: { title: string; says: string[] }[] = [
   },
   {
     title: "In your browser",
-    says: ["One cookie keeps you signed in for seven days, and a few settings, like light or dark, stay in your browser. To stop abuse, the network address behind a sign-up, a demo or a failed sign-in is kept for about two days."],
+    says: [
+      "One cookie keeps you signed in for seven days, and a few settings, like light or dark, stay in your browser. Links waiting in Save stay in that tab until they are saved or cleared, or you close it.",
+      "To stop abuse, the network address behind a sign-up, a demo or a failed sign-in is kept for about two days. Cloudflare keeps request logs with network addresses for about a week. The person who runs Orchard can see how many requests came from each network address, with its city, internet provider and the kind of browser and device used, and keeps those counts for 90 days.",
+    ],
   },
   {
     title: "Taking it out, or deleting it",
@@ -67,7 +70,7 @@ export default function PrivacyPage() {
               <p>
                 Orchard is made by Abdou Ghanim. Write to <a href={`mailto:${MAIL}`}>{MAIL}</a>.
               </p>
-              <p className="privacy-date">Last changed 23 December 2026.</p>
+              <p className="privacy-date">Last changed 26 December 2026.</p>
             </div>
           </section>
         </div>

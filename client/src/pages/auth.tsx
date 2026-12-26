@@ -5,6 +5,7 @@ import { FrontBar } from "@/components/front/FrontBar";
 import { Specimen } from "@/components/front/Specimen";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { SIGNED_IN_KEY } from "@/lib/signedIn";
 
 export type AuthMode = "sign-in" | "sign-up";
@@ -152,7 +153,8 @@ export default function AuthPage({ mode, asked, onMode, onBack, onDemo }: AuthPa
           )}
           {isNew && (
             <p className="auth-privacy">
-              What Orchard keeps, and who sees it: <a href="/privacy">Privacy</a>.
+              {/* Without a page load, so files waiting in Save are still there after. */}
+              What Orchard keeps, and who sees it: <Link href="/privacy">Privacy</Link>.
             </p>
           )}
         </div>

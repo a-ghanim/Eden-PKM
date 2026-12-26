@@ -1,6 +1,6 @@
 /** A saved link pointed somewhere the server must never reach: itself, the private network, cloud metadata. */
 export class BlockedUrlError extends Error {
-  constructor(message = "This address can't be saved.") {
+  constructor(message = "Orchard can’t open this address. Check it, or save a screenshot of the page.") {
     super(message);
     this.name = "BlockedUrlError";
   }

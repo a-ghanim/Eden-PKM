@@ -1125,6 +1125,11 @@ html.dark .night {
   .thing.is-page {
     width: 14em;
   }
+  /* A touch smaller, so that "the Independence" goes on one line, and balanced, so no title ends on one short word. */
+  .thing.is-page b {
+    font-size: 1.6em;
+    text-wrap: balance;
+  }
   .front .thing.is-page p {
     display: -webkit-box;
     -webkit-line-clamp: 4;

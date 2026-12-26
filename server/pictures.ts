@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type Anthropic from "@anthropic-ai/sdk";
 import { pictures } from "@shared/schema";
-import { FALLBACK, MODEL, ai, textOf } from "./ai";
+import { FALLBACK, MODEL, ai, finalOf, textOf } from "./ai";
 import { db } from "./db";
 
 /** The database holds at most 2 MB in one row. The browser makes larger pictures smaller before it sends them. */
@@ -45,8 +45,8 @@ const SCHEMA = {
 /** Claude reads a saved picture once: its words, copied out, and what it is. */
 export async function readPicture(bytes: Buffer, type: PictureType): Promise<Reading> {
   const image: Anthropic.Beta.BetaImageBlockParam = { type: "image", source: { type: "base64", media_type: type, data: bytes.toString("base64") } };
-  const answer = await ai()
-    .beta.messages.stream({
+  const answer = await finalOf(
+    ai().beta.messages.stream({
       model: MODEL,
       max_tokens: 8000,
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
@@ -68,7 +68,7 @@ tags: 1 to 3 topics. concepts: up to 5 names or ideas in it.`,
         },
       ],
       ...FALLBACK,
-    })
-    .finalMessage();
+    }),
+  );
   return JSON.parse(textOf(answer)) as Reading;
 }

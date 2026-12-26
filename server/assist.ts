@@ -30,7 +30,7 @@ import {
 } from "@shared/assist";
 import { db } from "./db";
 import { spendAi, take } from "./limits";
-import { FALLBACK, MODEL, ai, aiConnected, markDisconnected, textOf } from "./ai";
+import { FALLBACK, MODEL, ai, aiConnected, finalOf, markDisconnected, textOf } from "./ai";
 import { isAuthenticated } from "./auth";
 import { storage } from "./storage";
 
@@ -360,7 +360,7 @@ async function askJson(
     messages: [{ role: "user", content }],
     ...FALLBACK,
   });
-  const final = await stream.finalMessage();
+  const final = await finalOf(stream);
   if (final.stop_reason === "refusal" || final.stop_reason === "max_tokens") throw new AssistFailure(502, "failed");
   try {
     return JSON.parse(textOf(final));

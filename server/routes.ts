@@ -3,7 +3,7 @@ import multer from "multer";
 import pLimit from "p-limit";
 import { updateSavedItemSchema, chatRequestSchema, toSummary, type SavedItem } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
-import { FALLBACK, MODEL, ai, textOf } from "./ai";
+import { FALLBACK, MODEL, ai, logUsage, textOf } from "./ai";
 import { registerAskRoutes } from "./ask";
 import { registerAssistRoutes } from "./assist";
 import { setupAuth, isAuthenticated, authStorage } from "./auth";
@@ -39,6 +39,16 @@ const upload = multer({
   },
 });
 
+/** What the reader can do about a day's limit, if anything. */
+const actionFor = (error: unknown) => (error instanceof Enough ? error.action : undefined);
+
+/** Whether the reader has stopped listening: they pressed Stop, or the connection went. What isn't begun is left unsaved. */
+function leftEarly(res: Response): () => boolean {
+  let left = false;
+  res.once("close", () => (left = !res.writableFinished));
+  return () => left || res.destroyed;
+}
+
 /** Opens an event stream on the response; the function sends one event. */
 function openStream(res: Response): (event: object) => void {
   res.setHeader("Content-Type", "text/event-stream");
@@ -63,7 +73,10 @@ function roomForUpload(req: any, res: Response, next: NextFunction) {
     // What was sent is let through and dropped: answering while it still arrives breaks the connection instead.
     req.resume();
     req.once("end", () => {
-      openStream(res)({ type: "error", message });
+      const send = openStream(res);
+      send({ type: "error", message });
+      // Nothing of it is on its way, which is what the window needs to hear.
+      send({ type: "complete" });
       res.end();
     });
   };
@@ -88,7 +101,9 @@ function readUpload(req: any, res: Response, next: NextFunction) {
     if (!(error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE")) return next(error);
     // The error carries the name of the file that was too big; a later file may already have been begun.
     const name = Buffer.from((error as { filename?: string }).filename ?? "", "latin1").toString("utf8");
-    openStream(res)({ type: "error", url: name, message: `This file is too big, so no files were saved. Orchard takes up to ${FILE_BYTES / 1024 / 1024} MB a file.` });
+    const send = openStream(res);
+    send({ type: "error", url: name, message: `This file is too big, so no files were saved. Orchard takes up to ${FILE_BYTES / 1024 / 1024} MB a file.` });
+    send({ type: "complete" });
     res.end();
   });
 }
@@ -106,7 +121,7 @@ function limitsSaidOnce(send: (event: object) => void) {
     refused(error: unknown): boolean {
       if (!(error instanceof Enough)) return false;
       if (error.all) full = true;
-      if (!said.has(error.message)) send({ type: "error", message: error.message });
+      if (!said.has(error.message)) send({ type: "error", message: error.message, action: error.action, limit: error.all ? "all" : "some" });
       said.add(error.message);
       return true;
     },
@@ -142,6 +157,7 @@ Answer in a few plain sentences, without Markdown. Name a save by its title.`,
       ],
     });
 
+    logUsage(aiMessage);
     const response = textOf(aiMessage);
     return response ? { response } : { notice: "Claude had no answer to that. Try asking it another way." };
   } catch (error) {
@@ -244,7 +260,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       } catch (error) {
         res.send(`${callback}(${JSON.stringify({ 
           success: false, 
-          error: error instanceof Error ? error.message : "Failed to save" 
+          error: error instanceof Error ? error.message : "Failed to save",
+          action: actionFor(error),
         })})`);
       }
       return;
@@ -260,7 +277,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error) {
       if (error instanceof BlockedUrlError) return res.status(400).json({ error: error.message });
       console.error("Capture error:", error);
-      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to capture URL" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to capture URL", action: actionFor(error) });
     }
   });
 
@@ -336,24 +353,6 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
-  app.get("/api/collections", isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      const collections = await storage.getAllCollections();
-      res.json(collections);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch collections" });
-    }
-  });
-
-  app.get("/api/concepts", isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      const concepts = await storage.getAllConcepts();
-      res.json(concepts);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch concepts" });
-    }
-  });
-
   app.post("/api/items/batch/stream", isAuthenticated, async (req: any, res: Response) => {
     const userId = req.user!.id;
     const send = openStream(res);
@@ -366,11 +365,12 @@ export async function registerRoutes(app: Express): Promise<void> {
     const progress = { success: 0, failed: 0, total: urls.length };
     send({ type: "start", total: urls.length });
     const limits = limitsSaidOnce(send);
+    const gone = leftEarly(res);
     const limit = pLimit(3);
     await Promise.all(
       urls.map((url, index) =>
         limit(async () => {
-          if (limits.full) return;
+          if (limits.full || gone()) return;
           try {
             const item = await saveLink(userId, url);
             progress.success++;
@@ -381,7 +381,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           } catch (error) {
             if (limits.refused(error)) return;
             progress.failed++;
-            send({ type: "error", index, url, message: error instanceof Error ? error.message : "Failed", progress });
+            send({ type: "error", index, url, message: error instanceof Error ? error.message : "Failed", refused: error instanceof BlockedUrlError, progress });
           }
         }),
       ),
@@ -400,8 +400,9 @@ export async function registerRoutes(app: Express): Promise<void> {
 
     // `from` says which upload it was, or which link of a bookmarks file.
     const limits = limitsSaidOnce(send);
+    const gone = leftEarly(res);
     const attempt = async (from: { file: number; url: string } | { url: string }, save: () => Promise<SavedItem>) => {
-      if (limits.full) return;
+      if (limits.full || gone()) return;
       try {
         const item = await save();
         progress.success++;
@@ -411,7 +412,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         if (limits.refused(error)) return;
         console.error(`Could not save ${from.url}:`, error);
         progress.failed++;
-        send({ type: "error", ...from, message: error instanceof Error ? error.message : "Orchard couldn’t read this file.", progress });
+        send({ type: "error", ...from, message: error instanceof Error ? error.message : "Orchard couldn’t read this file.", refused: error instanceof BlockedUrlError, progress });
       }
     };
 

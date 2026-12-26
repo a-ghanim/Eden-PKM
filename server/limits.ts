@@ -1,6 +1,7 @@
 import type { Request } from "express";
 import { and, count, eq, gt, inArray, lt } from "drizzle-orm";
 import { usageEvents, users } from "@shared/schema";
+import { addressKey } from "./address";
 import { db } from "./db";
 
 /**
@@ -48,10 +49,10 @@ const AI_KINDS: AiKind[] = ["ask", "chat", "analyze", "connect", "assist", "plai
 /** Claude calls the whole site may make in a day. Kept low until there are readers to need more: raise it with them. */
 const AI_DAILY_CAP = 150;
 
-/** The visitor's address. Cloudflare sets cf-connecting-ip at its edge, over anything the client sent. */
+/** The visitor's address, as limits count it. Cloudflare sets cf-connecting-ip at its edge, over anything the client sent. */
 export function clientIp(req: Request): string {
   const cf = req.headers["cf-connecting-ip"];
-  return (typeof cf === "string" && cf) || req.ip || "unknown";
+  return addressKey((typeof cf === "string" && cf) || req.ip || "unknown");
 }
 
 function used(kind: Kind, subject: string): number {
