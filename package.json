@@ -8,6 +8,7 @@
     "dev": "cf dev",
     "build": "cf build",
     "check": "tsc && tsc -p server && node script/look.mjs",
+    "test": "node --test \"client/src/**/*.test.ts\"",
     "db:generate": "drizzle-kit generate",
     "deploy": "cf deploy"
   },
