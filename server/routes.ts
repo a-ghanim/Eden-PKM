@@ -73,7 +73,10 @@ function roomForUpload(req: any, res: Response, next: NextFunction) {
     // What was sent is let through and dropped: answering while it still arrives breaks the connection instead.
     req.resume();
     req.once("end", () => {
-      openStream(res)({ type: "error", message });
+      const send = openStream(res);
+      send({ type: "error", message });
+      // Nothing of it is on its way, which is what the window needs to hear.
+      send({ type: "complete" });
       res.end();
     });
   };
@@ -98,7 +101,9 @@ function readUpload(req: any, res: Response, next: NextFunction) {
     if (!(error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE")) return next(error);
     // The error carries the name of the file that was too big; a later file may already have been begun.
     const name = Buffer.from((error as { filename?: string }).filename ?? "", "latin1").toString("utf8");
-    openStream(res)({ type: "error", url: name, message: `This file is too big, so no files were saved. Orchard takes up to ${FILE_BYTES / 1024 / 1024} MB a file.` });
+    const send = openStream(res);
+    send({ type: "error", url: name, message: `This file is too big, so no files were saved. Orchard takes up to ${FILE_BYTES / 1024 / 1024} MB a file.` });
+    send({ type: "complete" });
     res.end();
   });
 }
