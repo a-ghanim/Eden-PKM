@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { useEffect, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { X } from "lucide-react";
 import type { SavedItem } from "@shared/schema";
+import { keep, NOTHING, useWaiting, waiting, type Outcome } from "@/components/save/waiting";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { ToastAction } from "@/components/ui/toast";
+import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { openReader } from "@/lib/nav";
 import { isPicture, shrink } from "@/lib/shrink";
@@ -21,15 +23,11 @@ const FILE = /\.(pdf|html?|md|txt)$/i;
 const linksIn = (text: string) => Array.from(new Set(text.match(/https?:\/\/[^\s<>"]+/g) ?? []));
 const size = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
-interface Outcome {
-  name: string;
-  problem?: string;
-}
 type Event =
   | { type: "start"; total: number }
   | { type: "item"; item: SavedItem; index?: number; file?: number; url?: string }
   | { type: "links"; file: number; urls: string[] }
-  | { type: "error"; url?: string; message: string }
+  | { type: "error"; url?: string; file?: number; message: string; action?: "signup" }
   | { type: "complete" | "connections" };
 
 /** Sends something to save and hands back what the server says, one event at a time. */
@@ -53,28 +51,31 @@ async function stream(path: string, body: BodyInit, signal: AbortSignal, onEvent
  * pasted or dropped anywhere in the library.
  */
 export function SaveModal() {
-  const { isCapturing: open, setIsCapturing: setOpen } = useEden();
+  const { isCapturing: open, setIsCapturing: setOpen, items, itemsLoaded } = useEden();
+  const { user } = useAuth();
+  const me = user?.id ?? "";
+  const { text, files, problems, savedNow, saving, unsure } = useWaiting(me);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [, go] = useLocation();
-  const [text, setText] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
   const [over, setOver] = useState(false);
   /** Something that can be saved is being dragged over the window. */
   const [coming, setComing] = useState(false);
-  const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
-  const [problems, setProblems] = useState<Outcome[]>([]);
-  /** How many the last Save saved, when it left something behind. */
-  const [savedNow, setSavedNow] = useState(0);
-  const stop = useRef<AbortController | null>(null);
 
+  /** Added after what already waits, never over it. */
+  const addLinks = (links: string[]) => {
+    const now = waiting(me).text;
+    const there = linksIn(now);
+    keep(me, { text: [now.trim(), ...links.filter((link) => !there.includes(link))].filter(Boolean).join("\n") });
+  };
   const add = (chosen: Iterable<File>) => {
     const list = Array.from(chosen);
     const taken = list.filter((f) => isPicture(f) || FILE.test(f.name));
-    setProblems(list.filter((f) => !taken.includes(f)).map((f) => ({ name: f.name, problem: "Orchard can’t read this kind of file." })));
-    const room = MAX_FILES - files.length;
-    if (taken.length > room) setProblems((now) => [...now, { name: "", problem: `Orchard takes ${MAX_FILES} files at a time. The rest were left out.` }]);
-    setFiles([...files, ...taken.slice(0, room)]);
+    const now = waiting(me);
+    const left: Outcome[] = list.filter((f) => !taken.includes(f)).map((f) => ({ name: f.name, problem: "Orchard can’t read this kind of file.", passing: true }));
+    const room = MAX_FILES - now.files.length;
+    if (taken.length > room) left.push({ name: "", problem: `Orchard takes ${MAX_FILES} files at a time. The rest were left out.`, passing: true });
+    keep(me, { files: [...now.files, ...taken.slice(0, room)], problems: [...now.problems.filter((p) => !p.passing), ...left] });
   };
 
   // The bookmark comes here from a page that doesn't let it save by itself. Nothing is saved until they press Save.
@@ -82,7 +83,7 @@ export function SaveModal() {
   useEffect(() => {
     const links = linksIn(new URLSearchParams(window.location.search).get("save") ?? "");
     if (!links.length) return;
-    setText(links[0]);
+    addLinks([links[0]]);
     setOpen(true);
     go(window.location.pathname, { replace: true });
   }, [search, go, setOpen]);
@@ -98,7 +99,7 @@ export function SaveModal() {
       if (!pasted.length && !links.length) return;
       e.preventDefault();
       if (pasted.length) add(pasted);
-      else setText(links.join("\n"));
+      else addLinks(links);
       setOpen(true);
     };
     // Links and pictures picked up on this page are not coming in from outside.
@@ -135,7 +136,7 @@ export function SaveModal() {
       const { files: dropped } = e.dataTransfer!;
       const links = linksIn(e.dataTransfer!.getData("text/uri-list"));
       if (dropped.length) add(dropped);
-      else if (links.length) setText((now) => [now.trim(), ...links].filter(Boolean).join("\n"));
+      else if (links.length) addLinks(links);
       else return;
       setOpen(true);
     };
@@ -160,28 +161,48 @@ export function SaveModal() {
     return () => document.documentElement.removeAttribute("data-dropping");
   }, [coming, open]);
 
+  /** Closing keeps what isn't saved for next time. A save that is running is stopped first. */
   const close = () => {
-    stop.current?.abort();
-    stop.current = null;
+    saving?.stop();
     setOpen(false);
-    setText("");
-    setFiles([]);
-    setProblems([]);
-    setSavedNow(0);
-    setSaving(null);
+    keep(me, { savedNow: 0, problems: waiting(me).problems.filter((p) => !p.passing) });
   };
+
+  // Stopped or cut off, something already on its way may still arrive. It stops waiting when it does.
+  useEffect(() => {
+    if (open && unsure) void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!unsure || busy) return;
+    const there = new Set(items.filter((item) => !unsure.before.has(item.id)).map((item) => item.url));
+    const links = Array.from(unsure.links).filter((link) => there.has(link));
+    // A picture made smaller went up as a JPEG.
+    const names = (file: File) => (isPicture(file) ? [file.name, `${file.name.replace(/\.\w+$/, "")}.jpg`] : [file.name]);
+    const arrived = Array.from(unsure.files).filter((file) => names(file).some((name) => there.has(`file:///${encodeURIComponent(name)}`)));
+    if (!links.length && !arrived.length) return;
+    links.forEach((link) => unsure.links.delete(link));
+    arrived.forEach((file) => unsure.files.delete(file));
+    keep(me, { text: text.split("\n").filter((line) => !links.includes(line.trim())).join("\n"), files: files.filter((file) => !arrived.includes(file)) });
+  }, [items, unsure, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A bare address, typed without its https://, is a link too.
   const typed = text.trim();
   const given = linksIn(typed).length ? linksIn(typed) : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(typed) ? [`https://${typed}`] : [];
   const links = given.slice(0, MAX_LINKS);
   const count = links.length + files.length;
+  // A line about a link or file goes when that is taken out, and the offer of an account once there is one.
+  const rows = problems.filter((p) => {
+    if (p.action === "signup" && !user?.guest) return false;
+    if (p.passing) return true;
+    if (p.file) return files.includes(p.file);
+    const [link] = linksIn(p.name);
+    return link ? given.includes(link) : count > 0 || savedNow > 0;
+  });
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!count || busy) return;
-    const mine = new AbortController();
-    stop.current = mine;
+    const sending = new AbortController();
     const saved: SavedItem[] = [];
     const failed: Outcome[] = [];
     const totals = { links: links.length, files: files.length };
@@ -189,7 +210,22 @@ export function SaveModal() {
     const left = { links: new Set(given), files: new Set(files) };
     /** The files as they were sent: the server speaks of them by their place. */
     const sent: File[] = [];
-    const show = () => stop.current === mine && setSaving({ done: saved.length + failed.length, total: totals.links + totals.files });
+    const before = itemsLoaded ? new Set(items.map((item) => item.id)) : null;
+    const remaining = () => ({
+      saving: null,
+      text: Array.from(left.links).join("\n"),
+      files: files.filter((file) => left.files.has(file)),
+      problems: [...failed],
+      unsure: before && { before, links: new Set(left.links), files: new Set(left.files) },
+    });
+    const stop = () => {
+      sending.abort();
+      keep(me, remaining());
+      void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
+    };
+    const current = () => waiting(me).saving?.stop === stop;
+    const progress = () => ({ done: saved.length + failed.length, total: totals.links + totals.files, stop });
+    const show = () => current() && keep(me, { saving: progress() });
     const hear = (part: "links" | "files") => (event: Event) => {
       if (event.type === "start") totals[part] = event.total;
       if (event.type === "links") {
@@ -205,14 +241,15 @@ export function SaveModal() {
         void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
       }
       // Links and files go as two requests, and a day's limit comes without a name from each: it is said once.
-      if (event.type === "error" && (event.url || !failed.some((f) => !f.name && f.problem === event.message))) failed.push({ name: event.url ?? "", problem: event.message });
+      if (event.type === "error" && (event.url || !failed.some((f) => !f.name && f.problem === event.message))) {
+        const file = part === "files" ? (event.file !== undefined ? sent[event.file] : sent.find((f) => f.name === event.url)) : undefined;
+        failed.push({ name: file?.name ?? event.url ?? "", problem: event.message, file, action: event.action });
+      }
       show();
     };
-    setProblems([]);
-    setSavedNow(0);
-    show();
+    keep(me, { problems: [], savedNow: 0, unsure: null, saving: progress() });
     try {
-      if (links.length) await stream("/api/items/batch/stream", JSON.stringify({ urls: links }), mine.signal, hear("links"));
+      if (links.length) await stream("/api/items/batch/stream", JSON.stringify({ urls: links }), sending.signal, hear("links"));
       if (files.length) {
         const form = new FormData();
         for (const file of files) {
@@ -221,29 +258,25 @@ export function SaveModal() {
             sent.push(file);
           } catch (error) {
             totals.files--;
-            failed.push({ name: file.name, problem: (error as Error).message });
+            failed.push({ name: file.name, problem: (error as Error).message, file });
           }
         }
         const refused = files.length - totals.files;
         if (form.has("files")) {
-          await stream("/api/items/upload/stream", form, mine.signal, (event) =>
+          await stream("/api/items/upload/stream", form, sending.signal, (event) =>
             hear("files")(event.type === "start" ? { ...event, total: event.total + refused } : event),
           );
         }
       }
     } catch (error) {
-      if (mine.signal.aborted) return;
+      if (sending.signal.aborted) return;
       failed.push({ name: "", problem: error instanceof TypeError ? "Couldn’t reach Orchard. Check your connection and try again." : (error as Error).message });
     }
-    if (stop.current !== mine) return;
+    if (!current()) return;
     void queryClient.invalidateQueries({ queryKey: ["/api/items"], exact: true });
     if (failed.length || left.links.size || left.files.size) {
       // Something is left, so the window stays and says itself what was saved.
-      setSaving(null);
-      setText(Array.from(left.links).join("\n"));
-      setFiles(files.filter((file) => left.files.has(file)));
-      setProblems(failed);
-      setSavedNow(saved.length);
+      keep(me, { ...remaining(), savedNow: saved.length });
       return;
     }
     if (saved.length) {
@@ -258,13 +291,14 @@ export function SaveModal() {
           ) : undefined,
       });
     }
-    close();
+    keep(me, NOTHING);
+    setOpen(false);
   };
 
   const onPaste = (e: ClipboardEvent) => {
     if (!e.clipboardData.files.length) return;
     e.preventDefault();
-    add(e.clipboardData.files);
+    if (!busy) add(e.clipboardData.files);
   };
   const onDrop = (e: DragEvent) => {
     setOver(false);
@@ -294,7 +328,7 @@ export function SaveModal() {
             aria-label="Links"
             placeholder="Paste a link, or several"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => keep(me, { text: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && links.length) {
                 e.preventDefault();
@@ -337,22 +371,29 @@ export function SaveModal() {
                 <li key={`${file.name}-${i}`} className="flex items-center gap-3">
                   <span className="min-w-0 flex-1 truncate">{file.name}</span>
                   <span className="shrink-0 text-quiet">{size(file.size)}</span>
-                  <Button type="button" variant="ghost" size="icon" className="shrink-0" disabled={busy} onClick={() => setFiles(files.filter((_, n) => n !== i))} aria-label={`Remove ${file.name}`}>
+                  <Button type="button" variant="ghost" size="icon" className="shrink-0" disabled={busy} onClick={() => keep(me, { files: files.filter((_, n) => n !== i) })} aria-label={`Remove ${file.name}`}>
                     <X className="h-3.5 w-3.5" />
                   </Button>
                 </li>
               ))}
             </ul>
           )}
-          {problems.length > 0 && (
-            <ul role="alert" className="max-h-44 space-y-2 overflow-y-auto text-[15px] text-danger">
-              {problems.map((p, i) => (
-                <li key={i} className="[overflow-wrap:anywhere]">
-                  {p.name && <span className="block font-medium">{p.name}</span>}
-                  {p.problem}
-                </li>
-              ))}
-            </ul>
+          {rows.length > 0 && (
+            <div role="alert">
+              <ul className="max-h-44 space-y-2 overflow-y-auto text-[15px] text-danger">
+                {rows.map((p, i) => (
+                  <li key={i} className="[overflow-wrap:anywhere]">
+                    {p.name && <span className="block font-medium">{p.name}</span>}
+                    {p.problem}
+                    {p.action === "signup" && (
+                      <Link href="/sign-up" onClick={() => setOpen(false)} className="link flex min-h-9 w-fit items-center [@media(pointer:coarse)]:min-h-11" data-testid="link-save-signup">
+                        Create an account
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p role="status" className="text-[15px] text-quiet empty:hidden">
@@ -369,7 +410,7 @@ export function SaveModal() {
             </p>
             <div className="flex justify-end gap-2 sm:ms-auto">
               <Button type="button" variant="outline" onClick={close}>
-                {busy ? "Stop" : savedNow ? "Close" : "Cancel"}
+                {busy ? "Stop" : "Close"}
               </Button>
               <Button type="submit" disabled={!count || busy} data-testid="button-save">
                 {count > 1 ? `Save ${count}` : "Save"}
